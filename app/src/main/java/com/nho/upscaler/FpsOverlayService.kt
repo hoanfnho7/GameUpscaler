@@ -42,6 +42,8 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.nho.upscaler.telemetry.FpsStatsTracker
+import com.nho.upscaler.telemetry.TelemetryParsers
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -64,8 +66,6 @@ class FpsOverlayService : Service() {
         private val WS_REGEX = Regex("\\s+")
         private val NUM_REGEX = Regex("([0-9]+)")
         private val FPS_REGEX = Regex("fps:\\s*([0-9.]+)")
-        private val HAL_TEMP_REGEX = Regex("mValue=([-0-9.]+),\\s*mType=(\\d+),\\s*mName=([^,}]+)")
-        private val HAL_TEMP_FALLBACK_REGEX = Regex("mValue=([-0-9.]+),\\s*mType=(\\d+)")
     }
 
     private data class HudMetricEntry(
@@ -112,7 +112,6 @@ class FpsOverlayService : Service() {
     @Volatile private var shellReader: BufferedReader? = null
 
     @Volatile private var lastFps = -1f
-    private val frameTimeWindow = ArrayDeque<Float>(10)
     @Volatile private var lastFrameTimeMs = -1f
     @Volatile private var cachedBatTemp = 0f
     @Volatile private var cachedBatPct = 100
@@ -148,16 +147,7 @@ class FpsOverlayService : Service() {
     private var lastOverlayLayoutW = 0
     private var lastOverlayLayoutH = 0
 
-    private var prevLayerFrames = HashMap<String, Long>(16)
-    private var prevLayerJanks = HashMap<String, Long>(16)
-    private var prevGlobalFrames = -1L
-    private var prevGlobalJanks = -1L
-    private var lastFpsSampleNs = 0L
-    private var emptyFpsTicks = 0
-    private var hasValidFpsSample = false
-    private var initializedStatsForPkg: String? = null
-    private var lastDrmFps = -1f
-    private var frozenDrmTicks = 0
+    private val fpsTracker = FpsStatsTracker()
     private var tickCounter = 0
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -218,7 +208,7 @@ class FpsOverlayService : Service() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_BACKGROUND) {
-            prevLayerFrames.clear()
+            fpsTracker.clearCache()
         }
     }
 
@@ -958,7 +948,6 @@ class FpsOverlayService : Service() {
     private fun applyOverlayStyle(config: Configuration? = null) {
         val root = overlayView ?: return
         val isLand = isLandscapeMode(config)
-        val idx = sizeLevel.coerceIn(0, 4)
         val bIdx = bgMode.coerceIn(0, 3)
         val layoutMode = prefsMgr.hudLayoutMode // 0: Horizontal Pill, 1: Vertical Column, 2: Mini Dot
         val isConcise = prefsMgr.hudHideLabels
@@ -1080,16 +1069,8 @@ class FpsOverlayService : Service() {
 
         val ramVal = lastRamText.ifEmpty { "--G" }
         val ramConcise = lastRamText.substringBefore("/").ifEmpty { "--" }.let { if (it.endsWith("G") || it == "--") it else "${it}G" }
-        val appRamVal = when {
-            lastAppRamKb >= 1_048_576L -> String.format(Locale.US, "%.2fG", lastAppRamKb / 1048576.0)
-            lastAppRamKb > 0L -> "${lastAppRamKb / 1024L}MB"
-            else -> "--MB"
-        }
-        val appRamConcise = when {
-            lastAppRamKb >= 1_048_576L -> String.format(Locale.US, "%.1fG", lastAppRamKb / 1048576.0)
-            lastAppRamKb > 0L -> "${lastAppRamKb / 1024L}M"
-            else -> "--M"
-        }
+        val appRamVal = TelemetryParsers.formatAppRam(lastAppRamKb, concise = false)
+        val appRamConcise = TelemetryParsers.formatAppRam(lastAppRamKb, concise = true)
         val appRamColor = Color.parseColor("#DDD6FE")
 
         val guardRedLimit = if (prefsMgr.thermalGuardEnabled) prefsMgr.thermalGuardTempLimit.toFloat() else 43.0f
@@ -1562,11 +1543,11 @@ class FpsOverlayService : Service() {
 
                     // Chu kỳ nhanh: SurfaceFlinger Timestats và DRM FPS node
                     if (needFrameStats) {
-                        if (initializedStatsForPkg != activePkg) {
+                        if (fpsTracker.initializedStatsForPkg != activePkg) {
                             sb.append("dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null 2>&1; ")
-                            initializedStatsForPkg = activePkg
+                            fpsTracker.initializedStatsForPkg = activePkg
                         }
-                        sb.append("if [ -n \"\$DRM_NODE\" ] && [ ").append(frozenDrmTicks).append(" -lt 4 ]; then read -r dv < \"\$DRM_NODE\" 2>/dev/null && printf \"DRM_FPS=%s\\n\" \"\$dv\"; fi; ")
+                        sb.append("if [ -n \"\$DRM_NODE\" ] && [ ").append(fpsTracker.frozenDrmTicks).append(" -lt 4 ]; then read -r dv < \"\$DRM_NODE\" 2>/dev/null && printf \"DRM_FPS=%s\\n\" \"\$dv\"; fi; ")
                         sb.append("printf \"===TIMESTATS===\\n\"; ")
                         sb.append("dumpsys SurfaceFlinger --timestats -dump; ")
                     }
@@ -1581,17 +1562,12 @@ class FpsOverlayService : Service() {
 
                         if (needFrameStats) {
                             val currentMeasurePkg = targetPkg.ifBlank { detectedPkg }
-                            lastFps = parseRealFps(currentMeasurePkg, timeStatsSection, drmFpsFallback)
-                            // Rolling 8-sample frame-time window (Scene recent_frames = 6~12)
-                            if (lastFps > 1f) {
-                                val instFt = (1000f / lastFps).coerceIn(4f, 500f)
-                                if (frameTimeWindow.size >= 8) frameTimeWindow.removeFirst()
-                                frameTimeWindow.addLast(instFt)
-                                lastFrameTimeMs = frameTimeWindow.average().toFloat()
-                            } else if (lastFps <= 0f) {
-                                frameTimeWindow.clear()
-                                lastFrameTimeMs = -1f
+                            val tick = fpsTracker.updateSample(currentMeasurePkg, timeStatsSection, drmFpsFallback)
+                            if (tick.jankDelta > 0) {
+                                PerfLogManager.addJankDelta(tick.jankDelta)
                             }
+                            lastFps = tick.fps
+                            lastFrameTimeMs = tick.frameTimeMs
                         }
                     }
 
@@ -1662,15 +1638,6 @@ class FpsOverlayService : Service() {
         }
     }
 
-    private fun normalizeTempC(raw: Float, isBatteryNode: Boolean = false): Float {
-        return when {
-            raw > 1000f -> raw / 1000f
-            isBatteryNode && raw > 80f -> raw / 10f
-            raw > 150f -> raw / 10f
-            else -> raw
-        }
-    }
-
     private fun readDirectBatteryTempC(): Float {
         val paths = arrayOf("/sys/class/power_supply/battery/temp", "/sys/class/power_supply/bms/temp")
         for (p in paths) {
@@ -1678,7 +1645,7 @@ class FpsOverlayService : Service() {
                 val f = File(p)
                 if (f.canRead()) {
                     val raw = f.readText().trim().toFloatOrNull() ?: continue
-                    val deg = normalizeTempC(raw, isBatteryNode = true)
+                    val deg = TelemetryParsers.normalizeTempC(raw, isBatteryNode = true)
                     if (deg in 0.5f..80f) return deg
                 }
             } catch (_: Exception) {}
@@ -1698,7 +1665,7 @@ class FpsOverlayService : Service() {
                     val raw = tempFile.readText().trim().toFloatOrNull() ?: continue
                     if (name.isNotEmpty()) {
                         val isBat = name.equals("battery", ignoreCase = true) || name.equals("bms", ignoreCase = true)
-                        val deg = normalizeTempC(raw, isBatteryNode = isBat)
+                        val deg = TelemetryParsers.normalizeTempC(raw, isBatteryNode = isBat)
                         if (deg in 0.5f..120f) {
                             out.add(Triple(name, deg, -1))
                         }
@@ -1708,56 +1675,6 @@ class FpsOverlayService : Service() {
         }
         directSysfsThermalSupported = out.isNotEmpty()
         return out
-    }
-
-    private fun parseThermalServiceDump(lines: List<String>): List<Triple<String, Float, Int>> {
-        val currentHal = ArrayList<Triple<String, Float, Int>>(16)
-        val cachedHal = ArrayList<Triple<String, Float, Int>>(16)
-        // section: 0 = other, 1 = Cached temperatures, 2 = Current temperatures from HAL
-        var section = 0
-
-        for (rawLine in lines) {
-            val l = rawLine.trim()
-            if (l.isEmpty()) continue
-            when {
-                l.startsWith("Current temperatures from HAL") -> {
-                    section = 2
-                    continue
-                }
-                l.startsWith("Cached temperatures") -> {
-                    section = 1
-                    continue
-                }
-                l.startsWith("Current cooling devices") ||
-                        l.startsWith("Temperature static thresholds") ||
-                        l.startsWith("ThermalEventListeners") ||
-                        l.startsWith("ThermalStatusListeners") -> {
-                    section = 0
-                    continue
-                }
-            }
-            if (section == 0 || !l.contains("Temperature{")) continue
-
-            var tv = 0f
-            var tp = -1
-            var name = ""
-            val mFull = HAL_TEMP_REGEX.find(l)
-            if (mFull != null) {
-                tv = mFull.groupValues[1].toFloatOrNull() ?: 0f
-                tp = mFull.groupValues[2].toIntOrNull() ?: -1
-                name = mFull.groupValues[3].trim()
-            } else {
-                val mFallback = HAL_TEMP_FALLBACK_REGEX.find(l) ?: continue
-                tv = mFallback.groupValues[1].toFloatOrNull() ?: 0f
-                tp = mFallback.groupValues[2].toIntOrNull() ?: -1
-            }
-
-            if (tv in 0.5f..120f) {
-                val item = Triple(name, tv, tp)
-                if (section == 2) currentHal.add(item) else cachedHal.add(item)
-            }
-        }
-        return if (currentHal.isNotEmpty()) currentHal else cachedHal
     }
 
     private fun readDirectCpuFreqKhz(): Long {
@@ -1784,16 +1701,6 @@ class FpsOverlayService : Service() {
         return maxKhz
     }
 
-    private fun normalizeGpuFreqMhz(rawVal: Long): Int {
-        if (rawVal <= 0L) return 0
-        val mhz = when {
-            rawVal >= 1_000_000L -> (rawVal / 1_000_000L).toInt()
-            rawVal >= 10_000L -> (rawVal / 1_000L).toInt()
-            else -> rawVal.toInt()
-        }
-        return if (mhz in 50..3500) mhz else 0
-    }
-
     private fun readDirectGpuFreqMhz(): Int {
         val paths = arrayOf(
             "/sys/class/kgsl/kgsl-3d0/clock_mhz",
@@ -1807,7 +1714,7 @@ class FpsOverlayService : Service() {
                 val f = File(p)
                 if (f.canRead()) {
                     val raw = f.readText().trim().toLongOrNull() ?: continue
-                    val mhz = normalizeGpuFreqMhz(raw)
+                    val mhz = TelemetryParsers.normalizeGpuFreqMhz(raw)
                     if (mhz > 0) return mhz
                 }
             } catch (_: Exception) {}
@@ -1953,51 +1860,42 @@ class FpsOverlayService : Service() {
                     line.startsWith("BAT_SYSFS:") -> {
                         val raw = line.substring(10).trim().toFloatOrNull()
                         if (raw != null) {
-                            val deg = normalizeTempC(raw, isBatteryNode = true)
+                            val deg = TelemetryParsers.normalizeTempC(raw, isBatteryNode = true)
                             if (deg in 0.5f..80f) batFromSysfs = deg
                         }
                     }
                     line.startsWith("CPU_STAT=") -> {
-                        val parts = line.substring(9).trim().split(WS_REGEX)
-                        if (parts.size >= 8 && parts[0] == "cpu") {
-                            var total = 0L
-                            for (i in 1..7) total += parts[i].toLongOrNull() ?: 0L
-                            val idle = (parts[4].toLongOrNull() ?: 0L) + (parts[5].toLongOrNull() ?: 0L)
-                            if (prevCpuTotal >= 0L && total > prevCpuTotal) {
-                                val dTotal = total - prevCpuTotal
-                                val dIdle = (idle - prevCpuIdle).coerceAtLeast(0L)
-                                lastCpuLoadPct = (((dTotal - dIdle) * 100L) / dTotal).toInt().coerceIn(0, 100)
-                            }
+                        val parsed = TelemetryParsers.parseCpuStatLine(line.substring(9))
+                        if (parsed != null) {
+                            val (total, idle) = parsed
+                            val pct = TelemetryParsers.computeCpuLoadPct(prevCpuTotal, prevCpuIdle, total, idle)
+                            if (pct >= 0) lastCpuLoadPct = pct
                             prevCpuTotal = total
                             prevCpuIdle = idle
                         }
                     }
                     line.startsWith("GPU_CLK:") -> {
                         val raw = line.substring(8).trim().toLongOrNull() ?: 0L
-                        val mhz = normalizeGpuFreqMhz(raw)
+                        val mhz = TelemetryParsers.normalizeGpuFreqMhz(raw)
                         if (mhz > 0) shizukuGpuMhz = mhz
                     }
                     line.startsWith("GPU_CLK_MTK:") -> {
                         val raw = NUM_REGEX.find(line.substring(12))?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
-                        val mhz = normalizeGpuFreqMhz(raw)
+                        val mhz = TelemetryParsers.normalizeGpuFreqMhz(raw)
                         if (mhz > 0) shizukuGpuMhz = mhz
                     }
                     line.startsWith("FG_ACT=") -> {
-                        val slashIdx = line.indexOf('/')
-                        if (slashIdx > 7) {
-                            val beforeSlash = line.substring(7, slashIdx)
-                            val pkgCandidate = beforeSlash.substringAfterLast(' ').trim()
-                            if (pkgCandidate.contains('.')) {
-                                if (pkgCandidate.contains("launcher")) {
-                                    detectedPkg = ""
-                                    detectedAppName = ""
+                        val pkgCandidate = TelemetryParsers.extractForegroundPackage(line)
+                        if (pkgCandidate.contains('.')) {
+                            if (pkgCandidate.contains("launcher")) {
+                                detectedPkg = ""
+                                detectedAppName = ""
+                                lastAppRamKb = 0L
+                            } else if (!isSystemOrLauncherPkg(pkgCandidate)) {
+                                if (pkgCandidate != detectedPkg) {
+                                    detectedPkg = pkgCandidate
+                                    detectedAppName = resolveAppName(pkgCandidate)
                                     lastAppRamKb = 0L
-                                } else if (!isSystemOrLauncherPkg(pkgCandidate)) {
-                                    if (pkgCandidate != detectedPkg) {
-                                        detectedPkg = pkgCandidate
-                                        detectedAppName = resolveAppName(pkgCandidate)
-                                        lastAppRamKb = 0L
-                                    }
                                 }
                             }
                         }
@@ -2054,7 +1952,7 @@ class FpsOverlayService : Service() {
                     val raw = zoneTemps[zonePath] ?: continue
                     if (name.isEmpty()) continue
                     val isBat = name.equals("battery", ignoreCase = true) || name.equals("bms", ignoreCase = true)
-                    val deg = normalizeTempC(raw, isBatteryNode = isBat)
+                    val deg = TelemetryParsers.normalizeTempC(raw, isBatteryNode = isBat)
                     if (deg in 0.5f..120f) {
                         sensors.add(Triple(name, deg, -1))
                     }
@@ -2074,7 +1972,7 @@ class FpsOverlayService : Service() {
                     val raw = line.substring(sep + 1).trim().toFloatOrNull() ?: continue
                     if (name.isEmpty()) continue
                     val isBat = name.equals("battery", ignoreCase = true) || name.equals("bms", ignoreCase = true)
-                    val deg = normalizeTempC(raw, isBatteryNode = isBat)
+                    val deg = TelemetryParsers.normalizeTempC(raw, isBatteryNode = isBat)
                     if (deg in 0.5f..120f) {
                         sensors.add(Triple(name, deg, -1))
                     }
@@ -2127,7 +2025,7 @@ class FpsOverlayService : Service() {
         // Fallback B: Android Thermal HAL (Current temperatures from HAL ONLY, ignoring stale Cached section)
         if (wantChipThermal && !gotChipTemp && ShizukuHelper.isBinderAlive()) {
             val dumpLines = ShizukuHelper.runCommand("dumpsys thermalservice 2>/dev/null")
-            val halSensors = parseThermalServiceDump(dumpLines)
+            val halSensors = TelemetryParsers.parseThermalServiceDump(dumpLines)
             if (halSensors.isNotEmpty()) {
                 applyThermalReadings(halSensors, hasDirectBatSysfs = (batFromSysfs > 0f || cachedBatTemp > 0f))
             }
@@ -2142,103 +2040,28 @@ class FpsOverlayService : Service() {
         return targetAlive
     }
 
-    private fun isExcludedThermalZone(lowerName: String): Boolean {
-        return lowerName.contains("step") ||
-                lowerName.contains("bcl") ||
-                lowerName.contains("trip") ||
-                lowerName.contains("limit") ||
-                lowerName.contains("socd") ||
-                lowerName.contains("virtual") ||
-                lowerName.contains("thresh") ||
-                lowerName.contains("adc") ||
-                lowerName.contains("cap") ||
-                lowerName.contains("modem") ||
-                lowerName.contains("wlan") ||
-                lowerName.contains("wifi") ||
-                lowerName.contains("usb") ||
-                lowerName.contains("flash") ||
-                lowerName.contains("chg") ||
-                lowerName.contains("charger") ||
-                lowerName.contains("pa-therm") ||
-                lowerName.contains("pa_therm") ||
-                lowerName.contains("qfe") ||
-                lowerName.contains("wcd") ||
-                lowerName.contains("haptic") ||
-                lowerName.contains("-max") ||
-                lowerName.contains("_max")
-    }
-
     private fun applyThermalReadings(readings: List<Triple<String, Float, Int>>, hasDirectBatSysfs: Boolean): Boolean {
-        var cpuMax = 0f
-        var gpuMax = 0f
-        var ddrMax = 0f
-        var camMax = 0f
-        var skinMax = 0f
-        var batSysfsZone = 0f
-        var batHalZone = 0f
-
-        for ((rawName, deg, halType) in readings) {
-            if (deg !in 0.5f..120f) continue
-            val n = rawName.lowercase(Locale.US)
-
-            val isBattery = (halType == 2) ||
-                    n == "battery" || n == "bms" || n == "batt" ||
-                    n.contains("batt_therm") || n.contains("battery_therm") ||
-                    n.contains("bat_therm") || n.contains("battery-therm")
-            if (isBattery) {
-                if (deg in 0.5f..80f) {
-                    if (halType == -1 && batSysfsZone <= 0f) batSysfsZone = deg
-                    else if (halType == 2 && batHalZone <= 0f) batHalZone = deg
-                }
-                continue
-            }
-
-            if (n.isNotEmpty() && isExcludedThermalZone(n)) continue
-
-            when {
-                halType == 1 || n.contains("gpu") || n.contains("kgsl") || n.contains("mali") || n.contains("adreno") -> {
-                    if (deg > gpuMax) gpuMax = deg
-                }
-                n.contains("ddr") || n.contains("llcc") || n.contains("dram") || n.contains("lpddr") || n.contains("mem-therm") || n.contains("mem_therm") -> {
-                    if (deg > ddrMax) ddrMax = deg
-                }
-                n.contains("cam") || n.contains("ois") || n.contains("actuator") || n.contains("tof") || n.contains("isp") -> {
-                    if (deg > camMax) camMax = deg
-                }
-                halType == 3 || n.contains("skin") || n.contains("quiet") || n.contains("xo-therm") || n.contains("xo_therm") ||
-                        n.contains("sys-therm") || n.contains("sys_therm") || n.contains("board") ||
-                        n.contains("msm-therm") || n.contains("msm_therm") || n.contains("shell") ||
-                        n.contains("sub-therm") || n.contains("main-therm") || n.contains("vivo") ||
-                        n.contains("back-therm") || n.contains("front-therm") || n.contains("frame") -> {
-                    if (deg > skinMax) skinMax = deg
-                }
-                halType == 0 || n.contains("cpu") || n.contains("soc") || n.contains("apc") || n.contains("tsens") ||
-                        n.contains("core") || n.contains("cluster") || n.contains("silver") || n.contains("gold") ||
-                        n.contains("prime") || n.contains("titanium") || n.contains("kryo") || n.contains("oryon") -> {
-                    if (deg > cpuMax) cpuMax = deg
-                }
-            }
-        }
+        val snap = TelemetryParsers.classifyThermalReadings(readings)
 
         if (!hasDirectBatSysfs) {
-            if (batSysfsZone > 0f) {
-                cachedBatTemp = batSysfsZone
-            } else if (cachedBatTemp <= 0f && batHalZone > 0f) {
-                cachedBatTemp = batHalZone
+            if (snap.batSysfsZone > 0f) {
+                cachedBatTemp = snap.batSysfsZone
+            } else if (cachedBatTemp <= 0f && snap.batHalZone > 0f) {
+                cachedBatTemp = snap.batHalZone
             }
         }
-        if (cpuMax > 0f) lastCpuTemp = cpuMax
-        if (gpuMax > 0f) lastGpuTemp = gpuMax
-        if (ddrMax > 0f) lastDdrTemp = ddrMax
-        if (camMax > 0f) lastCamTemp = camMax
-        if (skinMax > 0f) lastSkinTemp = skinMax
+        if (snap.cpuMax > 0f) lastCpuTemp = snap.cpuMax
+        if (snap.gpuMax > 0f) lastGpuTemp = snap.gpuMax
+        if (snap.ddrMax > 0f) lastDdrTemp = snap.ddrMax
+        if (snap.camMax > 0f) lastCamTemp = snap.camMax
+        if (snap.skinMax > 0f) lastSkinTemp = snap.skinMax
 
         val socMax = maxOf(
-            if (cpuMax > 0f) cpuMax else lastCpuTemp,
-            if (gpuMax > 0f) gpuMax else lastGpuTemp
+            if (snap.cpuMax > 0f) snap.cpuMax else lastCpuTemp,
+            if (snap.gpuMax > 0f) snap.gpuMax else lastGpuTemp
         )
         if (socMax > 0f) lastSocTemp = socMax
-        return (cpuMax > 0f || gpuMax > 0f)
+        return snap.hasChipTemp
     }
 
     private fun evaluateThermalGuard(nowMs: Long) {
@@ -2324,153 +2147,6 @@ class FpsOverlayService : Service() {
         return drmFps
     }
 
-    private fun isIgnoredLayer(layer: String): Boolean {
-        return layer.contains("com.nho.upscaler") ||
-                layer.contains("gamecube") ||
-                layer.contains("Wallpaper") ||
-                layer.contains("StatusBar") ||
-                layer.contains("NavigationBar") ||
-                layer.contains("NotificationShade") ||
-                layer.contains("ScreenDecor") ||
-                layer.contains("Splash") ||
-                layer.contains("Taskbar")
-    }
-
-    private fun parseRealFps(pkg: String, dump: String, drmFpsFallback: Float): Float {
-        val nowNs = System.nanoTime()
-        if (dump.isNotEmpty()) {
-            var statsEnabled = true
-            var globalFrames = -1L
-            var globalJanks = -1L
-            var currentLayer = ""
-            val currentLayerMap = HashMap<String, Long>(12)
-            val currentJankMap = HashMap<String, Long>(12)
-
-            var start = 0
-            val len = dump.length
-            while (start < len) {
-                val end = dump.indexOf('\n', start).let { if (it < 0) len else it }
-                val line = dump.substring(start, end).trim()
-                start = end + 1
-
-                if (line.startsWith("statsEnabled = 0")) {
-                    statsEnabled = false
-                } else if (line.startsWith("layerName =")) {
-                    currentLayer = line.substring(11).trim()
-                } else if (line.startsWith("totalFrames =")) {
-                    val frames = line.substring(13).trim().toLongOrNull() ?: -1L
-                    if (frames >= 0L) {
-                        if (currentLayer.isEmpty()) {
-                            if (globalFrames < 0L) globalFrames = frames
-                        } else if (!isIgnoredLayer(currentLayer)) {
-                            if (pkg.isEmpty() || currentLayer.contains(pkg)) {
-                                val existing = currentLayerMap[currentLayer] ?: -1L
-                                if (frames > existing) currentLayerMap[currentLayer] = frames
-                            }
-                        }
-                    }
-                } else if (line.startsWith("jankyFrames =")) {
-                    val janks = line.substring(13).trim().toLongOrNull() ?: -1L
-                    if (janks >= 0L) {
-                        if (currentLayer.isEmpty()) {
-                            if (globalJanks < 0L) globalJanks = janks
-                        } else if (!isIgnoredLayer(currentLayer)) {
-                            if (pkg.isEmpty() || currentLayer.contains(pkg)) {
-                                val existing = currentJankMap[currentLayer] ?: -1L
-                                if (janks > existing) currentJankMap[currentLayer] = janks
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!statsEnabled) initializedStatsForPkg = null
-
-            if (lastFpsSampleNs > 0L) {
-                val dtSec = (nowNs - lastFpsSampleNs) / 1_000_000_000.0
-                if (dtSec >= 0.12) {
-                    var maxLayerDelta = 0L
-                    var maxLayerName = ""
-                    for ((layer, frames) in currentLayerMap) {
-                        val prev = prevLayerFrames[layer]
-                        if (prev != null && frames >= prev) {
-                            val delta = frames - prev
-                            if (delta > maxLayerDelta) {
-                                maxLayerDelta = delta
-                                maxLayerName = layer
-                            }
-                        }
-                    }
-
-                    val layerJankDelta = if (maxLayerName.isNotEmpty()) {
-                        val curJ = currentJankMap[maxLayerName] ?: -1L
-                        val prevJ = prevLayerJanks[maxLayerName] ?: -1L
-                        if (curJ >= 0L && prevJ >= 0L && curJ > prevJ) (curJ - prevJ) else 0L
-                    } else 0L
-
-                    val globalJankDelta = if (prevGlobalJanks >= 0L && globalJanks > prevGlobalJanks) {
-                        globalJanks - prevGlobalJanks
-                    } else 0L
-
-                    val globalDelta = if (prevGlobalFrames >= 0L && globalFrames >= prevGlobalFrames) {
-                        globalFrames - prevGlobalFrames
-                    } else 0L
-
-                    prevLayerFrames = currentLayerMap
-                    prevLayerJanks = currentJankMap
-                    prevGlobalFrames = globalFrames
-                    prevGlobalJanks = globalJanks
-                    lastFpsSampleNs = nowNs
-
-                    val bestJankDelta = if (maxLayerName.isNotEmpty() && layerJankDelta > 0L) layerJankDelta else globalJankDelta
-                    if (bestJankDelta > 0L) {
-                        PerfLogManager.addJankDelta(bestJankDelta.toInt())
-                    }
-
-                    val bestDelta = if (pkg.isNotEmpty() && maxLayerDelta > 0L) maxLayerDelta else maxOf(maxLayerDelta, globalDelta)
-
-                    if (bestDelta > 0L) {
-                        emptyFpsTicks = 0
-                        frozenDrmTicks = 0
-                        hasValidFpsSample = true
-                        val computed = (bestDelta / dtSec).toFloat()
-                        return computed.coerceIn(1f, 240f)
-                    } else {
-                        emptyFpsTicks++
-                        if (emptyFpsTicks >= 6) initializedStatsForPkg = null
-
-                        if (drmFpsFallback > 1f) {
-                            if (abs(drmFpsFallback - lastDrmFps) < 0.01f) {
-                                frozenDrmTicks++
-                            } else {
-                                frozenDrmTicks = 0
-                            }
-                            lastDrmFps = drmFpsFallback
-                            if (frozenDrmTicks < 4) {
-                                hasValidFpsSample = true
-                                return drmFpsFallback.coerceIn(1f, 240f)
-                            }
-                        }
-
-                        if (hasValidFpsSample) {
-                            return if (emptyFpsTicks <= 2 && lastFps > 0f) lastFps else 0f
-                        }
-                    }
-                } else if (lastFps >= 0f) {
-                    return lastFps
-                }
-            } else {
-                prevLayerFrames = currentLayerMap
-                prevLayerJanks = currentJankMap
-                prevGlobalFrames = globalFrames
-                prevGlobalJanks = globalJanks
-                lastFpsSampleNs = nowNs
-            }
-        }
-
-        return if (hasValidFpsSample && lastFps >= 0f) lastFps else -1f
-    }
-
     override fun onDestroy() {
         if (PerfLogManager.isRecording) {
             val saved = PerfLogManager.stopAndSave(this)
@@ -2491,7 +2167,7 @@ class FpsOverlayService : Service() {
         thermalThread?.interrupt()
         thermalThread = null
         closeShellSession()
-        prevLayerFrames.clear()
+        fpsTracker.clearCache()
         try { unregisterReceiver(systemReceiver) } catch (_: Exception) {}
         try {
             if (overlayView != null) {

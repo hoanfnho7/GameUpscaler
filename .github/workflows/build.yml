@@ -1,8 +1,10 @@
-name: Build APK
+name: Build & Test APK
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*']
+  pull_request:
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -94,6 +96,11 @@ jobs:
           echo "version_name=$VER_NAME" >> $GITHUB_OUTPUT
           echo "version_code=$VER_CODE" >> $GITHUB_OUTPUT
 
+      - name: Run Unit Tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testReleaseUnitTest --no-daemon --stacktrace
+
       - name: Build Signed APK & Generate SHA-256
         id: build_apk
         env:
@@ -102,7 +109,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          chmod +x ./gradlew
           ./gradlew assembleRelease -PversionCode=${{ steps.check_release.outputs.version_code }} -PversionName=${{ steps.check_release.outputs.version_name }} --no-daemon --stacktrace
           APK_NAME="GameUpscaler-${{ steps.check_release.outputs.tag }}.apk"
           APK_PATH="app/build/outputs/apk/release/${APK_NAME}"

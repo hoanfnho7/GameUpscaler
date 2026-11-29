@@ -3,9 +3,13 @@ build/
 app/build/
 local.properties
 keystore.properties
+.env
+.env.*
 *.jks
 *.keystore
 *.p12
+*.p8
+*.pem
 *.b64.txt
 .idea/
 *.iml
