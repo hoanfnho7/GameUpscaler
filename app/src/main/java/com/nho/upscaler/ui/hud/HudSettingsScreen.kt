@@ -340,18 +340,22 @@ private fun LiveHudPreviewCanvas(
                     if (uiState.metricsMap["m_watt"] != false) previewMetrics.add(PreviewMetric("PWR", "", fullVal = if (uiState.dualCellBattery) "9.6W" else "4.8W", conciseVal = if (uiState.dualCellBattery) "9.6W" else "4.8W", color = TechAmber))
                     if (uiState.metricsMap["m_cpu_load"] == true) previewMetrics.add(PreviewMetric("CPU%", "CPU", fullVal = "42%", conciseVal = "42%", color = TechBlue))
                     if (uiState.metricsMap["m_gpu"] != false) previewMetrics.add(PreviewMetric("GPU", "GPU", fullVal = "65%", conciseVal = "65%", color = cyanColor))
+                    if (uiState.metricsMap["m_gpu_freq"] == true) previewMetrics.add(PreviewMetric("GCLK", "GPU", fullVal = "680MHz", conciseVal = "680M", color = cyanColor))
                     if (uiState.metricsMap["m_vram"] == true) previewMetrics.add(PreviewMetric("VRM", "VRAM", fullVal = "650MB", conciseVal = "650M", color = slate300))
                     if (uiState.metricsMap["m_bat_temp"] != false) previewMetrics.add(PreviewMetric("PIN", "Pin", fullVal = "36.2°C", conciseVal = "36°", color = TechEmerald))
                     if (uiState.metricsMap["m_soc_temp"] != false) previewMetrics.add(PreviewMetric("SOC", "SoC", fullVal = "41.5°C", conciseVal = "42°", color = accentColor))
-                    if (uiState.metricsMap["m_ram"] != false) previewMetrics.add(PreviewMetric("RAM", "RAM", fullVal = "4.2G", conciseVal = "4.2G", color = Color.White))
+                    if (uiState.metricsMap["m_app_ram"] == true) previewMetrics.add(PreviewMetric("APP", "App", fullVal = "720MB", conciseVal = "720M", color = Color(0xFFDDD6FE)))
+                    if (uiState.metricsMap["m_ram"] != false) previewMetrics.add(PreviewMetric("RAM", "RAM", fullVal = "6.8/12G", conciseVal = "6.8G", color = Color.White))
                 } else {
                     if (uiState.metricsMap["m_bat_temp"] != false) previewMetrics.add(PreviewMetric("PIN", "Pin", fullVal = "36.2°C", conciseVal = "36°", color = TechEmerald))
                     if (uiState.metricsMap["m_soc_temp"] != false) previewMetrics.add(PreviewMetric("SOC", "SoC", fullVal = "41.5°C", conciseVal = "42°", color = accentColor))
                     if (uiState.metricsMap["m_watt"] != false) previewMetrics.add(PreviewMetric("PWR", "", fullVal = if (uiState.dualCellBattery) "9.6W" else "4.8W", conciseVal = if (uiState.dualCellBattery) "9.6W" else "4.8W", color = TechAmber))
                     if (uiState.metricsMap["m_cpu_load"] == true) previewMetrics.add(PreviewMetric("CPU%", "CPU", fullVal = "42%", conciseVal = "42%", color = TechBlue))
                     if (uiState.metricsMap["m_gpu"] != false) previewMetrics.add(PreviewMetric("GPU", "GPU", fullVal = "65%", conciseVal = "65%", color = cyanColor))
+                    if (uiState.metricsMap["m_gpu_freq"] == true) previewMetrics.add(PreviewMetric("GCLK", "GPU", fullVal = "680MHz", conciseVal = "680M", color = cyanColor))
                     if (uiState.metricsMap["m_vram"] == true) previewMetrics.add(PreviewMetric("VRM", "VRAM", fullVal = "650MB", conciseVal = "650M", color = slate300))
-                    if (uiState.metricsMap["m_ram"] != false) previewMetrics.add(PreviewMetric("RAM", "RAM", fullVal = "4.2G", conciseVal = "4.2G", color = Color.White))
+                    if (uiState.metricsMap["m_app_ram"] == true) previewMetrics.add(PreviewMetric("APP", "App", fullVal = "720MB", conciseVal = "720M", color = Color(0xFFDDD6FE)))
+                    if (uiState.metricsMap["m_ram"] != false) previewMetrics.add(PreviewMetric("RAM", "RAM", fullVal = "6.8/12G", conciseVal = "6.8G", color = Color.White))
                 }
                 if (previewMetrics.isEmpty()) {
                     previewMetrics.add(PreviewMetric("FPS", "FPS", isSuffix = true, fullVal = "59.8", conciseVal = "59.8", color = accentColor, prominent = true))
@@ -1155,14 +1159,14 @@ private fun HudMetricsListCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = if (lang == "VI") "$enabledCount/14 Kích hoạt" else "$enabledCount/14 Enabled",
+                    text = if (lang == "VI") "$enabledCount/17 Kích hoạt" else "$enabledCount/17 Enabled",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            // 14 Items
+            // 17 Items
             val metricsList = if (lang == "VI") {
                 listOf(
                     MetricItemDef("m_fps", "Tốc độ khung hình (FPS)", "Hiển thị real-time FPS đo chính xác 0.1", Icons.Default.Speed),
@@ -1170,6 +1174,7 @@ private fun HudMetricsListCard(
                     MetricItemDef("m_watt", "Công suất điện (Watt)", "Điện năng tiêu thụ phần cứng tức thời (W)", Icons.Default.BatteryChargingFull),
                     MetricItemDef("m_cpu_load", "Mức tải CPU (%)", "Tổng phần trăm tải các nhân CPU (/proc/stat)", Icons.Default.DeveloperBoard),
                     MetricItemDef("m_gpu", "Mức tải GPU (%)", "Tỷ lệ chiếm dụng nhân đồ họa GPU", Icons.Default.DeveloperBoard),
+                    MetricItemDef("m_gpu_freq", "Xung nhịp GPU (MHz)", "Tần số xung nhịp nhân đồ họa Adreno / Mali", Icons.Default.Speed),
                     MetricItemDef("m_vram", "Bộ nhớ đồ họa VRAM (MB)", "Dung lượng VRAM buffer đang dùng", Icons.Default.Memory),
                     MetricItemDef("m_cpu_freq", "Xung nhịp CPU (GHz)", "Tần số xung nhịp cụm nhân CPU", Icons.Default.Speed),
                     MetricItemDef("m_bat_temp", "Nhiệt độ Pin (°C)", "Cảm biến nhiệt độ cell pin & mạch sạc", Icons.Default.Thermostat),
@@ -1179,7 +1184,8 @@ private fun HudMetricsListCard(
                     MetricItemDef("m_ddr_temp", "Nhiệt độ RAM DDR (°C)", "Cảm biến chip nhớ LPDDR5X", Icons.Default.Memory),
                     MetricItemDef("m_cam_temp", "Nhiệt độ cụm Camera (°C)", "Nhiệt tản lan sang khu vực mô-đun camera", Icons.Default.CameraAlt),
                     MetricItemDef("m_skin_temp", "Nhiệt độ vỏ / bo mạch (°C)", "Nhiệt độ khung viền/mặt lưng tiếp xúc tay", Icons.Default.PhoneAndroid),
-                    MetricItemDef("m_ram", "Dung lượng RAM", "Mức RAM đang dùng / khả dụng", Icons.Default.Memory)
+                    MetricItemDef("m_ram", "RAM Hệ thống (GB)", "Tổng dung lượng RAM đang dùng trên toàn máy", Icons.Default.Memory),
+                    MetricItemDef("m_app_ram", "RAM App / Game (MB/GB)", "Mức RAM (VmRSS) riêng của app/game đang mở", Icons.Default.Memory)
                 )
             } else {
                 listOf(
@@ -1188,6 +1194,7 @@ private fun HudMetricsListCard(
                     MetricItemDef("m_watt", "Power Consumption (Watt)", "Instant hardware electrical draw (W)", Icons.Default.BatteryChargingFull),
                     MetricItemDef("m_cpu_load", "CPU Utilization (%)", "Total CPU core load percentage (/proc/stat)", Icons.Default.DeveloperBoard),
                     MetricItemDef("m_gpu", "GPU Utilization (%)", "GPU graphics core utilization percentage", Icons.Default.DeveloperBoard),
+                    MetricItemDef("m_gpu_freq", "GPU Frequency (MHz)", "Real-time Adreno / Mali GPU clock speed", Icons.Default.Speed),
                     MetricItemDef("m_vram", "GPU VRAM Buffer (MB)", "Current allocated VRAM memory", Icons.Default.Memory),
                     MetricItemDef("m_cpu_freq", "CPU Frequency (GHz)", "CPU core cluster clock speed", Icons.Default.Speed),
                     MetricItemDef("m_bat_temp", "Battery Temp (°C)", "Battery cell and charging circuit temp", Icons.Default.Thermostat),
@@ -1197,7 +1204,8 @@ private fun HudMetricsListCard(
                     MetricItemDef("m_ddr_temp", "RAM DDR Temp (°C)", "LPDDR5X memory IC temperature", Icons.Default.Memory),
                     MetricItemDef("m_cam_temp", "Camera Cluster Temp (°C)", "Thermal dissipation near camera sensor", Icons.Default.CameraAlt),
                     MetricItemDef("m_skin_temp", "Chassis / Skin Temp (°C)", "Outer body and grip touch temperature", Icons.Default.PhoneAndroid),
-                    MetricItemDef("m_ram", "System RAM Memory", "Active used and available RAM", Icons.Default.Memory)
+                    MetricItemDef("m_ram", "System RAM (GB)", "Total system-wide active RAM usage", Icons.Default.Memory),
+                    MetricItemDef("m_app_ram", "App / Game RAM (MB/GB)", "Active foreground app/game memory (VmRSS)", Icons.Default.Memory)
                 )
             }
 

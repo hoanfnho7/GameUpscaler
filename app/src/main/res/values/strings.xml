@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SSAA Tool Pro</string>
+    <string name="app_name">GameUpscaler</string>
     <string name="tile_label">FPS HUD</string>
 
     <string name="lang_badge_auto">🌐 Auto</string>

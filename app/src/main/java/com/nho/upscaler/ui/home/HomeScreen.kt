@@ -423,7 +423,7 @@ private fun RamStorageCard(uiState: HomeUiState) {
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "LPDDR5X + UFS 4.0",
+                            text = uiState.memorySpecLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -537,7 +537,7 @@ private fun BatteryTempCard(uiState: HomeUiState) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = String.format(Locale.US, "%.1f°C", uiState.batteryTemp),
+                        text = if (uiState.batteryTemp > 0f) String.format(Locale.US, "%.1f°C", uiState.batteryTemp) else "--.-°C",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (uiState.batteryTemp >= 43f) TechRed else TechAmber,
                         fontWeight = FontWeight.Bold
@@ -613,7 +613,7 @@ private fun DisplaySocCard(uiState: HomeUiState) {
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = "Vulkan API",
+                        text = uiState.graphicsApiLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.tertiary,
                         fontWeight = FontWeight.Bold,

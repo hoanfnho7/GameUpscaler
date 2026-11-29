@@ -1,5 +1,6 @@
 package com.nho.upscaler
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -56,6 +57,9 @@ class FpsOverlayService : Service() {
     companion object {
         @Volatile
         var isServiceRunning = false
+
+        @Volatile
+        var liveBatteryTempC = 0f
 
         private val WS_REGEX = Regex("\\s+")
         private val NUM_REGEX = Regex("([0-9]+)")
@@ -135,7 +139,9 @@ class FpsOverlayService : Service() {
     private var prevCpuTotal = -1L
     private var prevCpuIdle = -1L
     @Volatile private var lastCpuKhz = 0L
+    @Volatile private var lastGpuFreqMhz = 0
     @Volatile private var lastRamText = ""
+    @Volatile private var lastAppRamKb = 0L
 
     private var lastRenderedText = ""
     private var lastRenderedColor = 0
@@ -1024,6 +1030,7 @@ class FpsOverlayService : Service() {
         val showVram = prefsMgr.getMetric("m_vram", false)
         val showCpuLoad = prefsMgr.getMetric("m_cpu_load", false)
         val showCpuFreq = prefsMgr.getMetric("m_cpu_freq", false)
+        val showGpuFreq = prefsMgr.getMetric("m_gpu_freq", false)
         val showBatTemp = prefsMgr.getMetric("m_bat_temp", true)
         val showSocTemp = prefsMgr.getMetric("m_soc_temp", true)
         val showCpuTemp = prefsMgr.getMetric("m_cpu_temp", false)
@@ -1032,6 +1039,7 @@ class FpsOverlayService : Service() {
         val showCamTemp = prefsMgr.getMetric("m_cam_temp", false)
         val showSkinTemp = prefsMgr.getMetric("m_skin_temp", false)
         val showRam = prefsMgr.getMetric("m_ram", false)
+        val showAppRam = prefsMgr.getMetric("m_app_ram", false)
 
         val fpsVal = if (lastFps >= 0f) String.format(Locale.US, "%.1f", lastFps) else "--.-"
         val ftVal = if (lastFrameTimeMs > 0f) String.format(Locale.US, "%.1fms", lastFrameTimeMs) else "--ms"
@@ -1046,6 +1054,13 @@ class FpsOverlayService : Service() {
         val cpuLoadVal = if (hasValidCpuLoad) "${lastCpuLoadPct}%" else ""
         val cpuFreqVal = if (lastCpuKhz > 0) String.format(Locale.US, "%.2fGHz", lastCpuKhz / 1_000_000f) else "--GHz"
         val cpuFreqConciseVal = if (lastCpuKhz > 0) String.format(Locale.US, "%.1fG", lastCpuKhz / 1_000_000f) else "--G"
+        val hasValidGpuFreq = showGpuFreq && (lastGpuFreqMhz > 0)
+        val gpuFreqVal = if (hasValidGpuFreq) "${lastGpuFreqMhz}MHz" else ""
+        val gpuFreqConciseVal = when {
+            lastGpuFreqMhz >= 1000 -> String.format(Locale.US, "%.1fG", lastGpuFreqMhz / 1000f)
+            lastGpuFreqMhz > 0 -> "${lastGpuFreqMhz}M"
+            else -> ""
+        }
 
         val batVal = if (cachedBatTemp > 0f) String.format(Locale.US, "%.1f°C", cachedBatTemp) else "--°C"
         val socVal = if (lastSocTemp > 0f) String.format(Locale.US, "%.1f°C", lastSocTemp) else "--°C"
@@ -1063,8 +1078,19 @@ class FpsOverlayService : Service() {
         val camTempConcise = if (lastCamTemp > 0f) "${lastCamTemp.toInt()}°" else "--°"
         val skinTempConcise = if (lastSkinTemp > 0f) "${lastSkinTemp.toInt()}°" else "--°"
 
-        val ramVal = lastRamText.ifEmpty { "--%" }
-        val ramConcise = lastRamText.replace("RAM:", "").replace("RAM", "").trim().ifEmpty { "--" }
+        val ramVal = lastRamText.ifEmpty { "--G" }
+        val ramConcise = lastRamText.substringBefore("/").ifEmpty { "--" }.let { if (it.endsWith("G") || it == "--") it else "${it}G" }
+        val appRamVal = when {
+            lastAppRamKb >= 1_048_576L -> String.format(Locale.US, "%.2fG", lastAppRamKb / 1048576.0)
+            lastAppRamKb > 0L -> "${lastAppRamKb / 1024L}MB"
+            else -> "--MB"
+        }
+        val appRamConcise = when {
+            lastAppRamKb >= 1_048_576L -> String.format(Locale.US, "%.1fG", lastAppRamKb / 1048576.0)
+            lastAppRamKb > 0L -> "${lastAppRamKb / 1024L}M"
+            else -> "--M"
+        }
+        val appRamColor = Color.parseColor("#DDD6FE")
 
         val guardRedLimit = if (prefsMgr.thermalGuardEnabled) prefsMgr.thermalGuardTempLimit.toFloat() else 43.0f
         val batHot = cachedBatTemp >= guardRedLimit
@@ -1098,6 +1124,7 @@ class FpsOverlayService : Service() {
             if (showWatt) entries.add(HudMetricEntry("PWR", "", fullValue = wVal, conciseValue = wVal, valueColor = UiTheme.TECH_AMBER))
             if (hasValidCpuLoad) entries.add(HudMetricEntry("CPU%", "CPU", fullValue = cpuLoadVal, conciseValue = cpuLoadVal, valueColor = UiTheme.TECH_BLUE))
             if (hasValidGpu) entries.add(HudMetricEntry("GPU", "GPU", fullValue = gpuVal, conciseValue = gpuVal, valueColor = UiTheme.HUD_CYAN))
+            if (hasValidGpuFreq) entries.add(HudMetricEntry("GCLK", "GPU", fullValue = gpuFreqVal, conciseValue = gpuFreqConciseVal, valueColor = UiTheme.HUD_CYAN))
             if (hasValidVram) entries.add(HudMetricEntry("VRM", "VRAM", fullValue = vramVal, conciseValue = vramConciseVal, valueColor = UiTheme.HUD_SLATE_300))
             if (showCpuFreq) entries.add(HudMetricEntry("CLK", "", fullValue = cpuFreqVal, conciseValue = cpuFreqConciseVal, valueColor = UiTheme.TECH_BLUE))
             if (showBatTemp) entries.add(HudMetricEntry("PIN", "Pin", fullValue = batVal, conciseValue = batConcise, valueColor = batColor, isWarningPill = batHot))
@@ -1107,9 +1134,10 @@ class FpsOverlayService : Service() {
             if (showDdrTemp) entries.add(HudMetricEntry("DDR", "DDR", fullValue = ddrTempVal, conciseValue = ddrTempConcise, valueColor = chipTempColor(lastDdrTemp, UiTheme.HUD_SLATE_300)))
             if (showCamTemp) entries.add(HudMetricEntry("CAM", "CAM", fullValue = camTempVal, conciseValue = camTempConcise, valueColor = chipTempColor(lastCamTemp, UiTheme.HUD_SLATE_300)))
             if (showSkinTemp) entries.add(HudMetricEntry("SKN", "SKN", fullValue = skinTempVal, conciseValue = skinTempConcise, valueColor = chipTempColor(lastSkinTemp, UiTheme.TECH_EMERALD)))
+            if (showAppRam) entries.add(HudMetricEntry("APP", "App", fullValue = appRamVal, conciseValue = appRamConcise, valueColor = appRamColor))
             if (showRam) entries.add(HudMetricEntry("RAM", "RAM", fullValue = ramVal, conciseValue = ramConcise, valueColor = Color.WHITE))
         } else {
-            // Mockup 1A / 2A / 2B order: FPS, Pin, SoC, ..., PWR, GPU, VRAM, CLK, RAM
+            // Mockup 1A / 2A / 2B order: FPS, Pin, SoC, ..., PWR, GPU, GCLK, VRAM, CLK, APP, RAM
             if (showBatTemp) entries.add(HudMetricEntry("PIN", "Pin", fullValue = batVal, conciseValue = batConcise, valueColor = batColor, isWarningPill = batHot))
             if (showSocTemp) entries.add(HudMetricEntry("SOC", "SoC", fullValue = socVal, conciseValue = socConcise, valueColor = chipTempColor(lastSocTemp, accent)))
             if (showCpuTemp) entries.add(HudMetricEntry("CPU", "CPU", fullValue = cpuTempVal, conciseValue = cpuTempConcise, valueColor = chipTempColor(lastCpuTemp, accent)))
@@ -1120,8 +1148,10 @@ class FpsOverlayService : Service() {
             if (showWatt) entries.add(HudMetricEntry("PWR", "", fullValue = wVal, conciseValue = wVal, valueColor = UiTheme.TECH_AMBER))
             if (hasValidCpuLoad) entries.add(HudMetricEntry("CPU%", "CPU", fullValue = cpuLoadVal, conciseValue = cpuLoadVal, valueColor = UiTheme.TECH_BLUE))
             if (hasValidGpu) entries.add(HudMetricEntry("GPU", "GPU", fullValue = gpuVal, conciseValue = gpuVal, valueColor = UiTheme.HUD_CYAN))
+            if (hasValidGpuFreq) entries.add(HudMetricEntry("GCLK", "GPU", fullValue = gpuFreqVal, conciseValue = gpuFreqConciseVal, valueColor = UiTheme.HUD_CYAN))
             if (hasValidVram) entries.add(HudMetricEntry("VRM", "VRAM", fullValue = vramVal, conciseValue = vramConciseVal, valueColor = UiTheme.HUD_SLATE_300))
             if (showCpuFreq) entries.add(HudMetricEntry("CLK", "", fullValue = cpuFreqVal, conciseValue = cpuFreqConciseVal, valueColor = UiTheme.TECH_BLUE))
+            if (showAppRam) entries.add(HudMetricEntry("APP", "App", fullValue = appRamVal, conciseValue = appRamConcise, valueColor = appRamColor))
             if (showRam) entries.add(HudMetricEntry("RAM", "RAM", fullValue = ramVal, conciseValue = ramConcise, valueColor = Color.WHITE))
         }
         if (entries.isEmpty()) {
@@ -1408,8 +1438,6 @@ class FpsOverlayService : Service() {
 
             val initMarker = "___HUD_INIT_${System.nanoTime()}___"
             val initCmd = "exec 2>/dev/null; " +
-                    "_rdz() { for f in \$1; do v=\"\"; read -r v < \"\$f\" 2>/dev/null; [ -n \"\$v\" ] && printf \"%s \" \"\$v\"; done; printf \"\\n\"; }; " +
-                    "FREQ_FILES=\"\"; for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq; do [ -r \"\$f\" ] && FREQ_FILES=\"\$FREQ_FILES \$f\"; done; " +
                     "DRM_NODE=\"\"; for f in /sys/class/drm/sde-crtc-0/measured_fps /sys/class/drm/card0/sde-crtc-0/measured_fps; do if [ -r \"\$f\" ]; then DRM_NODE=\"\$f\"; break; fi; done; " +
                     "printf \"$initMarker\\n\"\n"
             writer.write(initCmd)
@@ -1502,10 +1530,7 @@ class FpsOverlayService : Service() {
 
     private fun startTelemetryLoop() {
         telemetryThread = thread(name = "HudTelemetryLoop") {
-            var graceTicks = 0
-            val sb = StringBuilder(512)
-            var last1sTickTime = 0L
-            var last3sTickTime = 0L
+            val sb = StringBuilder(256)
 
             while (isRunning) {
                 if (!isScreenOn) {
@@ -1516,21 +1541,12 @@ class FpsOverlayService : Service() {
                 try {
                     tickCounter++
                     val nowMs = SystemClock.uptimeMillis()
-                    val is1sTick = (nowMs - last1sTickTime >= 1000L)
-                    val is3sTick = (nowMs - last3sTickTime >= 3000L)
-                    if (is1sTick) last1sTickTime = nowMs
-                    if (is3sTick) last3sTickTime = nowMs
-
                     val activePkg = targetPkg.ifBlank { detectedPkg }
                     val showFps = prefsMgr.getMetric("m_fps", true)
                     val showFrameTime = prefsMgr.getMetric("m_frametime", false)
                     val needFrameStats = showFps || showFrameTime
                     val showWatt = prefsMgr.getMetric("m_watt", true)
                     val showGpu = prefsMgr.getMetric("m_gpu", true)
-                    val showVram = prefsMgr.getMetric("m_vram", false)
-                    val showCpuFreq = prefsMgr.getMetric("m_cpu_freq", false)
-                    val showRam = prefsMgr.getMetric("m_ram", false)
-                    val showCpuLoad = prefsMgr.getMetric("m_cpu_load", false)
 
                     // Chu kỳ nhanh (150ms-300ms, mỗi tick): Đo công suất điện tiêu thụ tức thời
                     if (showWatt) {
@@ -1542,33 +1558,6 @@ class FpsOverlayService : Service() {
                     // Chu kỳ nhanh: Đọc trực tiếp mức tải GPU (%) từ đa node sysfs (Adreno + MediaTek + Mali)
                     if (showGpu) {
                         sb.append("gload=-1; if [ -r /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage ]; then read -r gload < /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null; elif [ -r /sys/module/ged/parameters/gpu_loading ]; then read -r gload < /sys/module/ged/parameters/gpu_loading 2>/dev/null; elif [ -r /sys/class/misc/mali0/device/utilization ]; then read -r gload < /sys/class/misc/mali0/device/utilization 2>/dev/null; fi; printf \"GPU_LOAD=%s\\n\" \"\$gload\"; ")
-                    }
-
-                    // Chu kỳ trung bình (1 giây / 1000ms): Kiểm tra PID tiến trình, tải CPU (/proc/stat) và xung nhịp CPU
-                    if (targetPkg.isNotEmpty() && is1sTick) {
-                        sb.append("printf \"PID=%s\\n\" \"\$(pidof ").append(targetPkg).append(" 2>/dev/null)\"; ")
-                    } else if (detectedPkg.isNotEmpty() && is1sTick) {
-                        sb.append("printf \"DPID=%s\\n\" \"\$(pidof ").append(detectedPkg).append(" 2>/dev/null)\"; ")
-                    }
-                    if (showCpuLoad && is1sTick) {
-                        sb.append("read -r cstat < /proc/stat 2>/dev/null && printf \"CPU_STAT=%s\\n\" \"\$cstat\"; ")
-                    }
-                    if (showCpuFreq && is1sTick) {
-                        sb.append("printf \"CPU_KHZ=\"; _rdz \"\$FREQ_FILES\"; ")
-                    }
-
-                    // Chu kỳ chậm (3 giây / 3000ms): Dò app foreground, VRAM và RAM siêu nhẹ qua /proc (không dùng dumpsys meminfo gây khựng)
-                    if (targetPkg.isEmpty() && (is3sTick || detectedPkg.isEmpty())) {
-                        sb.append("printf \"FG_ACT=%s\\n\" \"\$(dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity')\"; ")
-                    }
-                    if (showVram && (is3sTick || lastGpuVramMb < 0)) {
-                        sb.append("dumpsys gpu 2>/dev/null | grep -E 'Global total|Proc '; ")
-                    }
-                    if (showRam && (is3sTick || lastRamText.isEmpty())) {
-                        if (activePkg.isNotEmpty()) {
-                            sb.append("p1=\$(pidof ").append(activePkg).append(" 2>/dev/null | awk '{print \$1}'); if [ -n \"\$p1\" ] && [ -r \"/proc/\$p1/status\" ]; then grep -m 1 '^VmRSS:' \"/proc/\$p1/status\" 2>/dev/null; fi; ")
-                        }
-                        sb.append("{ read -r m1; read -r m2; read -r m3; printf \"%s\\n%s\\n%s\\n\" \"\$m1\" \"\$m2\" \"\$m3\"; } < /proc/meminfo; ")
                     }
 
                     // Chu kỳ nhanh: SurfaceFlinger Timestats và DRM FPS node
@@ -1588,19 +1577,7 @@ class FpsOverlayService : Service() {
                         val batchSection = if (splitIdx >= 0) rawOut.substring(0, splitIdx) else rawOut
                         val timeStatsSection = if (splitIdx >= 0) rawOut.substring(splitIdx + 15) else ""
 
-                        val (activePids, drmFpsFallback) = parseBatchOutput(batchSection)
-
-                        if (targetPkg.isNotEmpty() && batchSection.contains("PID=")) {
-                            if (activePids.isEmpty()) {
-                                graceTicks++
-                                if (graceTicks > 5) {
-                                    mainHandler.post { stopSelf() }
-                                    break
-                                }
-                            } else {
-                                graceTicks = 0
-                            }
-                        }
+                        val drmFpsFallback = parseFastBatchOutput(batchSection)
 
                         if (needFrameStats) {
                             val currentMeasurePkg = targetPkg.ifBlank { detectedPkg }
@@ -1631,14 +1608,6 @@ class FpsOverlayService : Service() {
                         isIdleMode = false
                     }
 
-                    // Thermal Guard Rules (evaluated every 1s)
-                    if (is1sTick) {
-                        evaluateThermalGuard(nowMs)
-                    }
-
-                    if (PerfLogManager.isRecording && is1sTick) {
-                        PerfLogManager.addSample(lastFps, lastWatts, cachedBatTemp, lastSocTemp, lastGpuVramMb, lastCpuKhz)
-                    }
                     mainHandler.post { renderTelemetryText() }
                 } catch (_: Exception) {}
 
@@ -1649,10 +1618,12 @@ class FpsOverlayService : Service() {
         }
     }
 
-    // Dedicated 1s thermal thread completely decoupled from the persistent FPS shell.
-    // Uses the exact proven fresh-read strategy from "SOI CẢM BIẾN" so temperatures never stall.
+    // Dedicated 1s hardware & system telemetry thread completely decoupled from the persistent FPS shell.
+    // Handles ALL thermals + CPU% + CPU CLK + GPU CLK + VRAM + RAM + FG App via fresh reads so nothing ever freezes.
     private fun startThermalLoop() {
-        thermalThread = thread(name = "HudThermalLoop") {
+        thermalThread = thread(name = "HudStatsLoop") {
+            var statsTick = 0
+            var graceTicks = 0
             while (isRunning) {
                 if (!isScreenOn) {
                     try { Thread.sleep(1500) } catch (_: InterruptedException) {}
@@ -1660,7 +1631,27 @@ class FpsOverlayService : Service() {
                 }
 
                 try {
-                    pollAllThermalSensors()
+                    val nowMs = SystemClock.uptimeMillis()
+                    val is2sTick = (statsTick % 2 == 0)
+                    val targetStillAlive = pollAllSystemAndThermalStats(is2sTick)
+                    statsTick++
+
+                    if (targetPkg.isNotEmpty()) {
+                        if (!targetStillAlive) {
+                            graceTicks++
+                            if (graceTicks > 5) {
+                                mainHandler.post { stopSelf() }
+                                break
+                            }
+                        } else {
+                            graceTicks = 0
+                        }
+                    }
+
+                    evaluateThermalGuard(nowMs)
+                    if (PerfLogManager.isRecording) {
+                        PerfLogManager.addSample(lastFps, lastWatts, cachedBatTemp, lastSocTemp, lastGpuVramMb, lastCpuKhz)
+                    }
                     mainHandler.post { renderTelemetryText() }
                 } catch (_: Exception) {}
 
@@ -1769,69 +1760,296 @@ class FpsOverlayService : Service() {
         return if (currentHal.isNotEmpty()) currentHal else cachedHal
     }
 
-    private fun pollAllThermalSensors() {
-        // 1. Always refresh battery sticky intent (keeps voltage, %, charging state, and fallback temp fresh)
+    private fun readDirectCpuFreqKhz(): Long {
+        var maxKhz = 0L
+        for (i in 0..11) {
+            try {
+                val f = File("/sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq")
+                if (f.canRead()) {
+                    val v = f.readText().trim().toLongOrNull() ?: 0L
+                    if (v > maxKhz) maxKhz = v
+                }
+            } catch (_: Exception) {}
+        }
+        if (maxKhz > 0L) return maxKhz
+        for (i in 0..11) {
+            try {
+                val f = File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")
+                if (f.canRead()) {
+                    val v = f.readText().trim().toLongOrNull() ?: 0L
+                    if (v > maxKhz) maxKhz = v
+                }
+            } catch (_: Exception) {}
+        }
+        return maxKhz
+    }
+
+    private fun normalizeGpuFreqMhz(rawVal: Long): Int {
+        if (rawVal <= 0L) return 0
+        val mhz = when {
+            rawVal >= 1_000_000L -> (rawVal / 1_000_000L).toInt()
+            rawVal >= 10_000L -> (rawVal / 1_000L).toInt()
+            else -> rawVal.toInt()
+        }
+        return if (mhz in 50..3500) mhz else 0
+    }
+
+    private fun readDirectGpuFreqMhz(): Int {
+        val paths = arrayOf(
+            "/sys/class/kgsl/kgsl-3d0/clock_mhz",
+            "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq",
+            "/sys/class/kgsl/kgsl-3d0/gpuclk",
+            "/sys/kernel/gpu/gpu_clock",
+            "/sys/class/misc/mali0/device/devfreq/cur_freq"
+        )
+        for (p in paths) {
+            try {
+                val f = File(p)
+                if (f.canRead()) {
+                    val raw = f.readText().trim().toLongOrNull() ?: continue
+                    val mhz = normalizeGpuFreqMhz(raw)
+                    if (mhz > 0) return mhz
+                }
+            } catch (_: Exception) {}
+        }
+        return 0
+    }
+
+    private fun readDirectSystemRamText(): String {
+        return try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return ""
+            val mi = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mi)
+            if (mi.totalMem > 0L) {
+                val totalGb = mi.totalMem / 1_073_741_824.0
+                val usedGb = (mi.totalMem - mi.availMem).coerceAtLeast(0L) / 1_073_741_824.0
+                String.format(Locale.US, "%.1f/%.0fG", usedGb, totalGb)
+            } else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    // Returns true if targetPkg is still alive (or no targetPkg set)
+    private fun pollAllSystemAndThermalStats(is2sTick: Boolean): Boolean {
+        // 1. Zero-overhead direct Java reads (Battery sticky + sysfs, CPU CLK, GPU CLK, System RAM)
         pollBatterySticky()
         var batFromSysfs = readDirectBatteryTempC()
         if (batFromSysfs > 0f) {
             cachedBatTemp = batFromSysfs
         }
 
+        val showCpuLoad = prefsMgr.getMetric("m_cpu_load", false)
+        val showCpuFreq = prefsMgr.getMetric("m_cpu_freq", false) || PerfLogManager.isRecording
+        val showGpuFreq = prefsMgr.getMetric("m_gpu_freq", false)
+        val showVram = prefsMgr.getMetric("m_vram", false) || PerfLogManager.isRecording
+        val showRam = prefsMgr.getMetric("m_ram", false)
+        val showAppRam = prefsMgr.getMetric("m_app_ram", false)
+
         val wantChipThermal = prefsMgr.getMetric("m_soc_temp", true) ||
                 prefsMgr.getMetric("m_cpu_temp", false) ||
                 prefsMgr.getMetric("m_gpu_temp", false) ||
                 prefsMgr.getMetric("m_ddr_temp", false) ||
                 prefsMgr.getMetric("m_cam_temp", false) ||
-                prefsMgr.getMetric("m_skin_temp", false)
+                prefsMgr.getMetric("m_skin_temp", false) ||
+                PerfLogManager.isRecording
         val wantBatThermal = prefsMgr.getMetric("m_bat_temp", true) || prefsMgr.thermalGuardEnabled || PerfLogManager.isRecording
-        if (!wantChipThermal && (!wantBatThermal || batFromSysfs > 0f)) return
 
-        // 2. Try zero-overhead direct Java File reads first
+        var directCpuKhz = 0L
+        if (showCpuFreq) {
+            directCpuKhz = readDirectCpuFreqKhz()
+            if (directCpuKhz > 0L) lastCpuKhz = directCpuKhz
+        }
+
+        var directGpuMhz = 0
+        if (showGpuFreq) {
+            directGpuMhz = readDirectGpuFreqMhz()
+            if (directGpuMhz > 0) lastGpuFreqMhz = directGpuMhz
+        }
+
+        val sysRamFallback = if (showRam) readDirectSystemRamText() else ""
+        if (showRam && sysRamFallback.isNotEmpty()) {
+            lastRamText = sysRamFallback
+        }
+
         val sensors = ArrayList<Triple<String, Float, Int>>(32)
         if (wantChipThermal) {
             sensors.addAll(readDirectSysfsThermals())
         }
 
-        // 3. Fresh Shizuku shell read (exact proven model from "SOI CẢM BIẾN" + ultra-fast grep -H path)
-        if (ShizukuHelper.isBinderAlive() && (sensors.isEmpty() || (wantBatThermal && batFromSysfs <= 0f))) {
-            val fastCmd = if (wantChipThermal) {
-                "for bf in /sys/class/power_supply/battery/temp /sys/class/power_supply/bms/temp; do " +
-                        "[ -r \"\$bf\" ] && echo \"BAT_SYSFS:\$(cat \"\$bf\" 2>/dev/null)\" && break; done; " +
-                        "grep -H . /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp 2>/dev/null"
-            } else {
-                "for bf in /sys/class/power_supply/battery/temp /sys/class/power_supply/bms/temp; do " +
-                        "[ -r \"\$bf\" ] && echo \"BAT_SYSFS:\$(cat \"\$bf\" 2>/dev/null)\" && break; done"
+        val activePkg = targetPkg.ifBlank { detectedPkg }
+        val needFgAct = targetPkg.isEmpty() && (is2sTick || detectedPkg.isEmpty())
+        val needPid = activePkg.isNotEmpty() && (is2sTick || targetPkg.isNotEmpty())
+        val needVramNow = showVram && (is2sTick || lastGpuVramMb < 0)
+        val needSysRamShizuku = showRam && (is2sTick || lastRamText.isEmpty()) && sysRamFallback.isEmpty()
+        val needAppRamShizuku = showAppRam && activePkg.isNotEmpty() && (is2sTick || lastAppRamKb <= 0L)
+        val needCpuFreqShizuku = showCpuFreq && directCpuKhz <= 0L
+        val needGpuFreqShizuku = showGpuFreq && directGpuMhz <= 0
+        val needBatShizuku = wantBatThermal && batFromSysfs <= 0f
+        val needChipShizuku = wantChipThermal && sensors.isEmpty()
+
+        val needAnyShizuku = needChipShizuku || needBatShizuku || showCpuLoad || needCpuFreqShizuku ||
+                needGpuFreqShizuku || needFgAct || needPid || needVramNow || needSysRamShizuku || needAppRamShizuku
+
+        var targetAlive = true
+        var sawPidCheck = false
+        var pidSet = emptySet<String>()
+        var globalGpuBytes = -1L
+        val procGpuMap = HashMap<String, Long>(8)
+        var appPssKb = 0L
+        var memTotalKb = 0L
+        var memAvailKb = 0L
+        var maxShizukuCpuKhz = 0L
+        var shizukuGpuMhz = 0
+
+        // 2. Single fresh Shizuku shell command per second (completely isolated from FPS persistent pipe)
+        if (needAnyShizuku && ShizukuHelper.isBinderAlive()) {
+            val cmdSb = StringBuilder(512)
+            if (needBatShizuku) {
+                cmdSb.append("for bf in /sys/class/power_supply/battery/temp /sys/class/power_supply/bms/temp; do [ -r \"\$bf\" ] && echo \"BAT_SYSFS:\$(cat \"\$bf\" 2>/dev/null)\" && break; done; ")
+            }
+            if (showCpuLoad) {
+                cmdSb.append("cs=\$(head -n 1 /proc/stat 2>/dev/null); [ -n \"\$cs\" ] && echo \"CPU_STAT=\$cs\"; ")
+            }
+            if (needGpuFreqShizuku) {
+                cmdSb.append("gv=\"\"; for gf in /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/class/kgsl/kgsl-3d0/gpuclk /sys/kernel/gpu/gpu_clock /sys/devices/platform/soc/*.qcom,kgsl-3d0/kgsl/kgsl-3d0/clock_mhz /sys/devices/platform/soc/*.qcom,kgsl-3d0/devfreq/*.qcom,kgsl-3d0/cur_freq /sys/class/devfreq/*kgsl*/cur_freq /sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*mali*/cur_freq; do if [ -r \"\$gf\" ]; then gv=\$(cat \"\$gf\" 2>/dev/null); [ -n \"\$gv\" ] && echo \"GPU_CLK:\$gv\" && break; fi; done; ")
+                cmdSb.append("if [ -z \"\$gv\" ] && [ -r /proc/gpufreqv2/gpufreq_status ]; then mf=\$(grep -m 1 -E 'cur_freq|freq:' /proc/gpufreqv2/gpufreq_status 2>/dev/null); [ -n \"\$mf\" ] && echo \"GPU_CLK_MTK:\$mf\"; fi; ")
+            }
+            if (needChipShizuku || needCpuFreqShizuku) {
+                cmdSb.append("grep -H . ")
+                if (needChipShizuku) {
+                    cmdSb.append("/sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp ")
+                }
+                if (needCpuFreqShizuku) {
+                    cmdSb.append("/sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq ")
+                }
+                cmdSb.append("2>/dev/null; ")
+            }
+            if (needFgAct) {
+                cmdSb.append("echo \"FG_ACT=\$(dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity')\"; ")
+            }
+            if (needPid) {
+                val tagKey = if (targetPkg.isNotEmpty()) "PID" else "DPID"
+                cmdSb.append("echo \"$tagKey=\$(pidof ").append(activePkg).append(" 2>/dev/null)\"; ")
+            }
+            if (needVramNow) {
+                cmdSb.append("dumpsys gpu 2>/dev/null | grep -E 'Global total|Proc '; ")
+            }
+            if (needAppRamShizuku) {
+                cmdSb.append("p1=\$(pidof ").append(activePkg).append(" 2>/dev/null | awk '{print \$1}'); if [ -n \"\$p1\" ] && [ -r \"/proc/\$p1/status\" ]; then grep -m 1 '^VmRSS:' \"/proc/\$p1/status\" 2>/dev/null; fi; ")
+            }
+            if (needSysRamShizuku) {
+                cmdSb.append("head -n 3 /proc/meminfo 2>/dev/null; ")
             }
 
-            val fastLines = ShizukuHelper.runCommand(fastCmd)
+            val outLines = ShizukuHelper.runCommand(cmdSb.toString())
             val zoneTypes = HashMap<String, String>(64)
             val zoneTemps = HashMap<String, Float>(64)
 
-            for (rawLine in fastLines) {
+            for (rawLine in outLines) {
                 val line = rawLine.trim()
-                val sep = line.indexOf(':')
-                if (sep <= 0 || sep >= line.length - 1) continue
-                val key = line.substring(0, sep).trim()
-                val value = line.substring(sep + 1).trim()
+                if (line.isEmpty()) continue
                 when {
-                    key == "BAT_SYSFS" -> {
-                        val raw = value.toFloatOrNull()
+                    line.startsWith("BAT_SYSFS:") -> {
+                        val raw = line.substring(10).trim().toFloatOrNull()
                         if (raw != null) {
                             val deg = normalizeTempC(raw, isBatteryNode = true)
                             if (deg in 0.5f..80f) batFromSysfs = deg
                         }
                     }
-                    key.endsWith("/type") -> {
-                        zoneTypes[key.removeSuffix("/type")] = value
+                    line.startsWith("CPU_STAT=") -> {
+                        val parts = line.substring(9).trim().split(WS_REGEX)
+                        if (parts.size >= 8 && parts[0] == "cpu") {
+                            var total = 0L
+                            for (i in 1..7) total += parts[i].toLongOrNull() ?: 0L
+                            val idle = (parts[4].toLongOrNull() ?: 0L) + (parts[5].toLongOrNull() ?: 0L)
+                            if (prevCpuTotal >= 0L && total > prevCpuTotal) {
+                                val dTotal = total - prevCpuTotal
+                                val dIdle = (idle - prevCpuIdle).coerceAtLeast(0L)
+                                lastCpuLoadPct = (((dTotal - dIdle) * 100L) / dTotal).toInt().coerceIn(0, 100)
+                            }
+                            prevCpuTotal = total
+                            prevCpuIdle = idle
+                        }
                     }
-                    key.endsWith("/temp") -> {
-                        val raw = value.toFloatOrNull()
-                        if (raw != null) zoneTemps[key.removeSuffix("/temp")] = raw
+                    line.startsWith("GPU_CLK:") -> {
+                        val raw = line.substring(8).trim().toLongOrNull() ?: 0L
+                        val mhz = normalizeGpuFreqMhz(raw)
+                        if (mhz > 0) shizukuGpuMhz = mhz
+                    }
+                    line.startsWith("GPU_CLK_MTK:") -> {
+                        val raw = NUM_REGEX.find(line.substring(12))?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                        val mhz = normalizeGpuFreqMhz(raw)
+                        if (mhz > 0) shizukuGpuMhz = mhz
+                    }
+                    line.startsWith("FG_ACT=") -> {
+                        val slashIdx = line.indexOf('/')
+                        if (slashIdx > 7) {
+                            val beforeSlash = line.substring(7, slashIdx)
+                            val pkgCandidate = beforeSlash.substringAfterLast(' ').trim()
+                            if (pkgCandidate.contains('.')) {
+                                if (pkgCandidate.contains("launcher")) {
+                                    detectedPkg = ""
+                                    detectedAppName = ""
+                                    lastAppRamKb = 0L
+                                } else if (!isSystemOrLauncherPkg(pkgCandidate)) {
+                                    if (pkgCandidate != detectedPkg) {
+                                        detectedPkg = pkgCandidate
+                                        detectedAppName = resolveAppName(pkgCandidate)
+                                        lastAppRamKb = 0L
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    line.startsWith("PID=") -> {
+                        sawPidCheck = true
+                        val rawPids = line.substring(4).trim()
+                        if (rawPids.isNotEmpty()) pidSet = rawPids.split(WS_REGEX).toSet()
+                    }
+                    line.startsWith("DPID=") -> {
+                        val rawPids = line.substring(5).trim()
+                        if (rawPids.isNotEmpty()) pidSet = rawPids.split(WS_REGEX).toSet()
+                    }
+                    line.startsWith("Global total:") -> {
+                        globalGpuBytes = line.substring(13).trim().toLongOrNull() ?: -1L
+                    }
+                    line.startsWith("Proc ") && line.contains(" total:") -> {
+                        val pidKey = line.substringAfter("Proc ").substringBefore(" total:").trim()
+                        val bytesVal = line.substringAfter("total:").trim().toLongOrNull() ?: 0L
+                        procGpuMap[pidKey] = bytesVal
+                    }
+                    line.startsWith("VmRSS:") -> {
+                        appPssKb = NUM_REGEX.find(line)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                    }
+                    line.startsWith("MemTotal:") -> {
+                        memTotalKb = NUM_REGEX.find(line)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                    }
+                    line.startsWith("MemAvailable:") -> {
+                        memAvailKb = NUM_REGEX.find(line)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                    }
+                    else -> {
+                        val sep = line.indexOf(':')
+                        if (sep > 0 && sep < line.length - 1) {
+                            val key = line.substring(0, sep).trim()
+                            val value = line.substring(sep + 1).trim()
+                            when {
+                                key.endsWith("/type") -> zoneTypes[key.removeSuffix("/type")] = value
+                                key.endsWith("/temp") -> {
+                                    val raw = value.toFloatOrNull()
+                                    if (raw != null) zoneTemps[key.removeSuffix("/temp")] = raw
+                                }
+                                key.endsWith("/scaling_cur_freq") -> {
+                                    val khz = value.toLongOrNull() ?: 0L
+                                    if (khz > maxShizukuCpuKhz) maxShizukuCpuKhz = khz
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            if (wantChipThermal && sensors.isEmpty() && zoneTypes.isNotEmpty()) {
+            if (needChipShizuku && zoneTypes.isNotEmpty()) {
                 for ((zonePath, name) in zoneTypes) {
                     val raw = zoneTemps[zonePath] ?: continue
                     if (name.isEmpty()) continue
@@ -1843,7 +2061,7 @@ class FpsOverlayService : Service() {
                 }
             }
 
-            // Fallback A: Exact "SOI CẢM BIẾN" cat loop if grep -H returned nothing
+            // Fallback A: Exact "SOI CẢM BIẾN" cat loop if grep -H returned nothing for thermal zones
             if (wantChipThermal && sensors.isEmpty()) {
                 val catCmd = "for z in /sys/class/thermal/thermal_zone*; do " +
                         "[ -r \"\$z/temp\" ] && [ -r \"\$z/type\" ] && " +
@@ -1862,11 +2080,40 @@ class FpsOverlayService : Service() {
                     }
                 }
             }
+        }
 
-            // Fallback B: Android Thermal HAL (Current temperatures from HAL ONLY, ignoring stale Cached section)
-            if (wantChipThermal && sensors.isEmpty()) {
-                val dumpLines = ShizukuHelper.runCommand("dumpsys thermalservice 2>/dev/null")
-                sensors.addAll(parseThermalServiceDump(dumpLines))
+        if (maxShizukuCpuKhz > 0L) lastCpuKhz = maxShizukuCpuKhz
+        if (shizukuGpuMhz > 0) lastGpuFreqMhz = shizukuGpuMhz
+
+        if (needVramNow) {
+            if (pidSet.isNotEmpty()) {
+                var gameGpuBytes = 0L
+                for (p in pidSet) gameGpuBytes += procGpuMap[p] ?: 0L
+                if (gameGpuBytes > 0L) {
+                    lastGpuVramMb = (gameGpuBytes / 1_048_576L).toInt()
+                } else if (globalGpuBytes > 0L) {
+                    lastGpuVramMb = (globalGpuBytes / 1_048_576L).toInt()
+                }
+            } else if (globalGpuBytes > 0L) {
+                lastGpuVramMb = (globalGpuBytes / 1_048_576L).toInt()
+            }
+        }
+
+        if (showRam) {
+            if (memTotalKb > 0L && memAvailKb > 0L) {
+                val usedGb = (memTotalKb - memAvailKb) / 1048576.0
+                val totalGb = memTotalKb / 1048576.0
+                lastRamText = String.format(Locale.US, "%.1f/%.0fG", usedGb, totalGb)
+            } else if (sysRamFallback.isNotEmpty()) {
+                lastRamText = sysRamFallback
+            }
+        }
+
+        if (showAppRam) {
+            if (appPssKb > 0L) {
+                lastAppRamKb = appPssKb
+            } else if (activePkg.isEmpty()) {
+                lastAppRamKb = 0L
             }
         }
 
@@ -1877,7 +2124,7 @@ class FpsOverlayService : Service() {
         if (sensors.isNotEmpty()) {
             gotChipTemp = applyThermalReadings(sensors, hasDirectBatSysfs = batFromSysfs > 0f)
         }
-        // If sysfs zones existed (e.g. battery-only) but had no readable CPU/GPU chip sensors, fall back to Thermal HAL
+        // Fallback B: Android Thermal HAL (Current temperatures from HAL ONLY, ignoring stale Cached section)
         if (wantChipThermal && !gotChipTemp && ShizukuHelper.isBinderAlive()) {
             val dumpLines = ShizukuHelper.runCommand("dumpsys thermalservice 2>/dev/null")
             val halSensors = parseThermalServiceDump(dumpLines)
@@ -1885,6 +2132,14 @@ class FpsOverlayService : Service() {
                 applyThermalReadings(halSensors, hasDirectBatSysfs = (batFromSysfs > 0f || cachedBatTemp > 0f))
             }
         }
+        if (cachedBatTemp > 0f) {
+            liveBatteryTempC = cachedBatTemp
+        }
+
+        if (targetPkg.isNotEmpty() && sawPidCheck) {
+            targetAlive = pidSet.isNotEmpty()
+        }
+        return targetAlive
     }
 
     private fun isExcludedThermalZone(lowerName: String): Boolean {
@@ -2044,15 +2299,8 @@ class FpsOverlayService : Service() {
         }
     }
 
-    private fun parseBatchOutput(raw: String): Pair<Set<String>, Float> {
-        var memTotalKb = 0L
-        var memAvailKb = 0L
-        var appPssKb = 0L
-        var globalGpuBytes = -1L
-        val procGpuMap = HashMap<String, Long>(8)
-        var pidSet = emptySet<String>()
+    private fun parseFastBatchOutput(raw: String): Float {
         var drmFps = 0f
-
         var start = 0
         val len = raw.length
         while (start < len) {
@@ -2062,73 +2310,10 @@ class FpsOverlayService : Service() {
             if (l.isEmpty()) continue
 
             when {
-                l.startsWith("FG_ACT=") -> {
-                    val slashIdx = l.indexOf('/')
-                    if (slashIdx > 7) {
-                        val beforeSlash = l.substring(7, slashIdx)
-                        val pkgCandidate = beforeSlash.substringAfterLast(' ').trim()
-                        if (pkgCandidate.contains('.') && !isSystemOrLauncherPkg(pkgCandidate)) {
-                            if (pkgCandidate != detectedPkg) {
-                                detectedPkg = pkgCandidate
-                                detectedAppName = resolveAppName(pkgCandidate)
-                            }
-                        }
-                    }
-                }
                 l.startsWith("GPU_LOAD=") -> {
                     val rawVal = l.substring(9).replace("%", "").trim()
                     val pct = rawVal.toIntOrNull() ?: -1
                     lastGpuLoadPct = if (pct in 0..100) pct else -1
-                }
-                l.startsWith("PID=") -> {
-                    val rawPids = l.substring(4).trim()
-                    if (rawPids.isNotEmpty()) pidSet = rawPids.split(WS_REGEX).toSet()
-                }
-                l.startsWith("DPID=") -> {
-                    val rawPids = l.substring(5).trim()
-                    if (rawPids.isNotEmpty()) pidSet = rawPids.split(WS_REGEX).toSet()
-                }
-                l.startsWith("Global total:") -> {
-                    globalGpuBytes = l.substring(13).trim().toLongOrNull() ?: -1L
-                }
-                l.startsWith("Proc ") && l.contains(" total:") -> {
-                    val pidKey = l.substringAfter("Proc ").substringBefore(" total:").trim()
-                    val bytesVal = l.substringAfter("total:").trim().toLongOrNull() ?: 0L
-                    procGpuMap[pidKey] = bytesVal
-                }
-                l.startsWith("CPU_STAT=") -> {
-                    // Scene cn0.java /proc/stat delta formula: total = sum(cols 1..7), idle = col4 + col5
-                    val parts = l.substring(9).trim().split(WS_REGEX)
-                    if (parts.size >= 8 && parts[0] == "cpu") {
-                        var total = 0L
-                        for (i in 1..7) {
-                            total += parts[i].toLongOrNull() ?: 0L
-                        }
-                        val idle = (parts[4].toLongOrNull() ?: 0L) + (parts[5].toLongOrNull() ?: 0L)
-                        if (prevCpuTotal >= 0L && total > prevCpuTotal) {
-                            val dTotal = total - prevCpuTotal
-                            val dIdle = (idle - prevCpuIdle).coerceAtLeast(0L)
-                            lastCpuLoadPct = (((dTotal - dIdle) * 100L) / dTotal).toInt().coerceIn(0, 100)
-                        }
-                        prevCpuTotal = total
-                        prevCpuIdle = idle
-                    }
-                }
-                l.startsWith("CPU_KHZ=") -> {
-                    val maxKhz = l.substring(8).trim().split(WS_REGEX).mapNotNull { it.toLongOrNull() }.maxOrNull() ?: 0L
-                    if (maxKhz > 0L) lastCpuKhz = maxKhz
-                }
-                l.startsWith("VmRSS:") -> {
-                    appPssKb = NUM_REGEX.find(l)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
-                }
-                l.startsWith("APP_PSS=") -> {
-                    appPssKb = l.substring(8).trim().toLongOrNull() ?: 0L
-                }
-                l.startsWith("MemTotal:") -> {
-                    memTotalKb = NUM_REGEX.find(l)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
-                }
-                l.startsWith("MemAvailable:") -> {
-                    memAvailKb = NUM_REGEX.find(l)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
                 }
                 l.startsWith("DRM_FPS=") && l.contains("fps:") -> {
                     val fpsVal = FPS_REGEX.find(l)?.groupValues?.getOrNull(1)?.toFloatOrNull()
@@ -2136,28 +2321,7 @@ class FpsOverlayService : Service() {
                 }
             }
         }
-
-        if (pidSet.isNotEmpty()) {
-            var gameGpuBytes = 0L
-            for (p in pidSet) gameGpuBytes += procGpuMap[p] ?: 0L
-            if (gameGpuBytes > 0L) {
-                lastGpuVramMb = (gameGpuBytes / 1_048_576L).toInt()
-            } else if (globalGpuBytes > 0L) {
-                lastGpuVramMb = (globalGpuBytes / 1_048_576L).toInt()
-            }
-        } else if (globalGpuBytes > 0L) {
-            lastGpuVramMb = (globalGpuBytes / 1_048_576L).toInt()
-        }
-
-        if (appPssKb > 0L) {
-            lastRamText = String.format(Locale.US, "%.1fG", appPssKb / 1048576.0)
-        } else if (memTotalKb > 0L && memAvailKb > 0L) {
-            val usedGb = (memTotalKb - memAvailKb) / 1048576.0
-            val totalGb = memTotalKb / 1048576.0
-            lastRamText = String.format(Locale.US, "%.1f/%.0fG", usedGb, totalGb)
-        }
-
-        return pidSet to drmFps
+        return drmFps
     }
 
     private fun isIgnoredLayer(layer: String): Boolean {
@@ -2320,6 +2484,7 @@ class FpsOverlayService : Service() {
         }
         isRunning = false
         isServiceRunning = false
+        liveBatteryTempC = 0f
         syncQuickSettingsTile()
         telemetryThread?.interrupt()
         telemetryThread = null

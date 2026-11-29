@@ -103,13 +103,15 @@ jobs:
           } >> $GITHUB_OUTPUT
 
       - name: Build Signed APK
-        run: gradle assembleRelease -PversionCode=${{ steps.check_release.outputs.version_code }} -PversionName=${{ steps.check_release.outputs.version_name }} --no-daemon --stacktrace
+        run: |
+          gradle assembleRelease -PversionCode=${{ steps.check_release.outputs.version_code }} -PversionName=${{ steps.check_release.outputs.version_name }} --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: GameUpscaler-${{ steps.check_release.outputs.tag }}
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk
 
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
@@ -118,7 +120,7 @@ jobs:
           tag_name: ${{ steps.check_release.outputs.tag }}
           name: "GameUpscaler ${{ steps.check_release.outputs.tag }}"
           body: ${{ steps.check_release.outputs.tag_notes }}
-          files: app/build/outputs/apk/release/app-release.apk
+          files: app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

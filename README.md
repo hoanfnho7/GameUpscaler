@@ -1,7 +1,7 @@
-# ⚡ GameUpscaler Pro
+# ⚡ GameUpscaler
 
 <p align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" alt="GameUpscaler Pro Logo" />
+  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" alt="GameUpscaler Logo" />
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 ## 🇻🇳 Tiếng Việt
 
-**GameUpscaler Pro** là công cụ tối ưu hóa trải nghiệm chơi game chuyên nghiệp trên Android. Ứng dụng tích hợp công nghệ **Super-Sampling Anti-Aliasing (SSAA)** can thiệp qua **Shizuku API** để nâng độ phân giải render ảo (1.10x – 1.25x), giúp hình ảnh trong game mịn màng, triệt tiêu viền răng cưa 3D mà vẫn giữ nguyên tỉ lệ cảm ứng chính xác 100%.
+**GameUpscaler** là công cụ tối ưu hóa trải nghiệm chơi game chuyên nghiệp trên Android. Ứng dụng tích hợp công nghệ **Super-Sampling Anti-Aliasing (SSAA)** can thiệp qua **Shizuku API** để nâng độ phân giải render ảo (1.10x – 1.25x), giúp hình ảnh trong game mịn màng, triệt tiêu viền răng cưa 3D mà vẫn giữ nguyên tỉ lệ cảm ứng chính xác 100%.
 
 Bên cạnh đó, ứng dụng trang bị **Thanh đo phần cứng nổi (Floating HUD Telemetry)** thời gian thực và hệ thống **Biểu đồ ghi log hiệu năng (Performance Analytics)** chuẩn xác, không làm tụt xung hay ảnh hưởng hiệu năng chơi game.
 
@@ -97,14 +97,14 @@ Bên cạnh đó, ứng dụng trang bị **Thanh đo phần cứng nổi (Float
 1. Cài đặt app **[Shizuku](https://shizuku.rikka.app)** từ Google Play hoặc GitHub.
 2. Mở Shizuku và kích hoạt qua **Ghép nối không dây (Wireless Debugging)** hoặc cắm máy tính chạy lệnh ADB (không cần Root).
    > 💡 *Lưu ý cho Xiaomi/HyperOS, Vivo/iQOO, Oppo/Realme:* Hãy bật thêm mục **Gỡ lỗi không dây (Cài đặt bảo mật)** trong Tùy chọn nhà phát triển để Shizuku có quyền chỉnh kích thước màn hình.
-3. Mở **GameUpscaler Pro**, cấp quyền **Hiển thị trên ứng dụng khác (Overlay)** để sử dụng thanh đo HUD.
+3. Mở **GameUpscaler**, cấp quyền **Hiển thị trên ứng dụng khác (Overlay)** để sử dụng thanh đo HUD.
 4. Chọn mức SSAA mong muốn (khuyên dùng `1.15x`), chọn game và bắt đầu trải nghiệm!
 
 ---
 
 ## 🇺🇸 English
 
-**GameUpscaler Pro** is a modern, open-source Android optimization tool built with **Jetpack Compose (Material 3)**. It harnesses **Super-Sampling Anti-Aliasing (SSAA)** through **Shizuku API** to render 3D games at higher internal resolutions (1.10x – 1.25x), eliminating jagged edges while perfectly preserving native touch mapping.
+**GameUpscaler** is a modern, open-source Android optimization tool built with **Jetpack Compose (Material 3)**. It harnesses **Super-Sampling Anti-Aliasing (SSAA)** through **Shizuku API** to render 3D games at higher internal resolutions (1.10x – 1.25x), eliminating jagged edges while perfectly preserving native touch mapping.
 
 In addition, it features an advanced in-game **Hardware Telemetry Floating HUD** and full **Performance Analytics** with interactive charts.
 
@@ -133,7 +133,7 @@ In addition, it features an advanced in-game **Hardware Telemetry Floating HUD**
 1. Grab the latest APK from the **[Releases](https://github.com/hoanfnho7/GameUpscaler/releases)** page.
 2. Ensure **[Shizuku](https://shizuku.rikka.app)** is running on your device (via Wireless Debugging or ADB).
 3. Grant **Draw over other apps** (Overlay permission) when prompted.
-4. Launch your game via GameUpscaler Pro with your preferred SSAA factor!
+4. Launch your game via GameUpscaler with your preferred SSAA factor!
 
 ---
 

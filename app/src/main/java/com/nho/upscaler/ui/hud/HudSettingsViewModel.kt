@@ -47,6 +47,7 @@ data class HudSettingsUiState(
         "m_watt" to true,
         "m_cpu_load" to false,
         "m_gpu" to true,
+        "m_gpu_freq" to false,
         "m_vram" to false,
         "m_cpu_freq" to false,
         "m_bat_temp" to true,
@@ -56,7 +57,8 @@ data class HudSettingsUiState(
         "m_ddr_temp" to false,
         "m_cam_temp" to false,
         "m_skin_temp" to false,
-        "m_ram" to false
+        "m_ram" to false,
+        "m_app_ram" to false
     ),
     val thermalSensors: List<Pair<String, Float>> = emptyList(),
     val isThermalDialogOpen: Boolean = false,
@@ -102,9 +104,9 @@ class HudSettingsViewModel : ViewModel() {
 
         val map = mutableMapOf<String, Boolean>()
         listOf(
-            "m_fps", "m_frametime", "m_watt", "m_cpu_load", "m_gpu", "m_vram", "m_cpu_freq",
+            "m_fps", "m_frametime", "m_watt", "m_cpu_load", "m_gpu", "m_gpu_freq", "m_vram", "m_cpu_freq",
             "m_bat_temp", "m_soc_temp", "m_cpu_temp", "m_gpu_temp",
-            "m_ddr_temp", "m_cam_temp", "m_skin_temp", "m_ram"
+            "m_ddr_temp", "m_cam_temp", "m_skin_temp", "m_ram", "m_app_ram"
         ).forEach { key ->
             map[key] = p.getMetric(key, key in listOf("m_fps", "m_watt", "m_gpu", "m_bat_temp", "m_soc_temp"))
         }

@@ -369,32 +369,14 @@ private fun TopAppBarHeader(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "GameUpscaler",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "PRO",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isDark) Color(0xFF171E00) else Color.White,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
+            Text(
+                text = "GameUpscaler",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
         }
 
         // Right: Optional update badge + Theme and Language quick toggle buttons
@@ -526,7 +508,7 @@ private fun AboutDialog(
                 }
                 Column {
                     Text(
-                        text = "GameUpscaler Pro",
+                        text = "GameUpscaler",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
