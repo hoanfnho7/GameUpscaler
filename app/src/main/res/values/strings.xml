@@ -44,7 +44,7 @@
     <!-- Hardware Telemetry Cards -->
     <string name="sec_telemetry">REALTIME HARDWARE TELEMETRY</string>
     <string name="card_ram_title">RAM &amp; Storage</string>
-    <string name="card_ram_sub">LPDDR5X + Flash Storage</string>
+    <string name="card_ram_sub">RAM &amp; Internal Storage</string>
     <string name="ram_usage_fmt">Available RAM: %1$s GB / %2$s GB (%3$s GB Free)</string>
     <string name="storage_fmt">Internal Storage: %1$s GB Free / %2$s GB</string>
 

@@ -1541,7 +1541,7 @@ class FpsOverlayService : Service() {
                 try {
                     tickCounter++
                     val nowMs = SystemClock.uptimeMillis()
-                    val activePkg = targetPkg.ifBlank { detectedPkg }
+                    val activePkg = ShizukuHelper.sanitizePackageName(targetPkg.ifBlank { detectedPkg })
                     val showFps = prefsMgr.getMetric("m_fps", true)
                     val showFrameTime = prefsMgr.getMetric("m_frametime", false)
                     val needFrameStats = showFps || showFrameTime
@@ -1877,7 +1877,7 @@ class FpsOverlayService : Service() {
             sensors.addAll(readDirectSysfsThermals())
         }
 
-        val activePkg = targetPkg.ifBlank { detectedPkg }
+        val activePkg = ShizukuHelper.sanitizePackageName(targetPkg.ifBlank { detectedPkg })
         val needFgAct = targetPkg.isEmpty() && (is2sTick || detectedPkg.isEmpty())
         val needPid = activePkg.isNotEmpty() && (is2sTick || targetPkg.isNotEmpty())
         val needVramNow = showVram && (is2sTick || lastGpuVramMb < 0)

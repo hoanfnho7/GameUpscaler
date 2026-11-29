@@ -160,6 +160,16 @@ object ShizukuHelper {
     private const val VIVO_RMS_TX_RELEASE = 24
     private const val VIVO_RMS_TX_SET_FIX_RATE = 36
     private const val HZ_RESTORE_SCRIPT = "/data/local/tmp/gameupscaler_hz_restore.sh"
+    private val SAFE_PKG_REGEX = Regex("^[a-zA-Z0-9._]+$")
+
+    fun sanitizePackageName(pkg: String): String {
+        val trimmed = pkg.trim()
+        return if (trimmed.isNotEmpty() && trimmed.length <= 128 && SAFE_PKG_REGEX.matches(trimmed)) {
+            trimmed
+        } else {
+            ""
+        }
+    }
 
     private data class RefreshSettingKey(
         val namespace: String,
@@ -191,14 +201,15 @@ object ShizukuHelper {
 
     // Prevent OriginOS/HyperOS/ColorOS from freezing HUD & auto-restore watcher during long gaming sessions (inspired by Scene)
     fun ensureAppKeepAlive(pkg: String = "com.nho.upscaler") {
-        if (keepAliveApplied || !isBinderAlive()) return
+        val safePkg = sanitizePackageName(pkg)
+        if (safePkg.isEmpty() || keepAliveApplied || !isBinderAlive()) return
         keepAliveApplied = true
-        val cmd = "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1 || true; " +
-            "cmd appops set $pkg RUN_IN_BACKGROUND allow >/dev/null 2>&1 || true; " +
-            "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1 || true; " +
-            "am set-standby-bucket $pkg active >/dev/null 2>&1 || true; " +
-            "am set-bg-restriction-level --user 0 $pkg unrestricted >/dev/null 2>&1 || true; " +
-            "am unfreeze --sticky $pkg >/dev/null 2>&1 || true"
+        val cmd = "dumpsys deviceidle whitelist +$safePkg >/dev/null 2>&1 || true; " +
+            "cmd appops set $safePkg RUN_IN_BACKGROUND allow >/dev/null 2>&1 || true; " +
+            "cmd appops set $safePkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1 || true; " +
+            "am set-standby-bucket $safePkg active >/dev/null 2>&1 || true; " +
+            "am set-bg-restriction-level --user 0 $safePkg unrestricted >/dev/null 2>&1 || true; " +
+            "am unfreeze --sticky $safePkg >/dev/null 2>&1 || true"
         runAsync(cmd)
     }
 
@@ -240,7 +251,7 @@ object ShizukuHelper {
                 } else {
                     data.writeLong(VIVO_RMS_MAGIC_HANDLE)
                     data.writeString("FixRate")
-                    data.writeString("StarTravelPRO_Fixed$hz")
+                    data.writeString("GameUpscaler_Fixed$hz")
                     val params = intArrayOf(0, 0, hz, 0, 0, 0, 100, 0, 0, 0, 15, 0, 0, 0)
                     for (v in params) {
                         data.writeInt(v)
@@ -320,9 +331,11 @@ object ShizukuHelper {
             } catch (_: Throwable) {}
 
             val fpsResetCmd = if (lastFpsCapPkg.isNotEmpty()) {
-                val pkg = lastFpsCapPkg
+                val safePkg = sanitizePackageName(lastFpsCapPkg)
                 lastFpsCapPkg = ""
-                "; cmd game reset $pkg >/dev/null 2>&1 || true; device_config delete game_overlay $pkg >/dev/null 2>&1 || true"
+                if (safePkg.isNotEmpty()) {
+                    "; cmd game reset $safePkg >/dev/null 2>&1 || true; device_config delete game_overlay $safePkg >/dev/null 2>&1 || true"
+                } else ""
             } else ""
             val hzResetCmd = "; ${buildRestoreRefreshSettingsCmd()}"
             try {
@@ -388,6 +401,8 @@ object ShizukuHelper {
     }
 
     fun launchGameWithUpscale(pkg: String, factor: Int, fpsCap: Int = 0, refreshRate: Int = 0) {
+        val safePkg = sanitizePackageName(pkg)
+        if (safePkg.isEmpty()) return
         val mySession = launchSessionId.incrementAndGet()
         ensureAppKeepAlive()
         thread {
@@ -425,11 +440,11 @@ object ShizukuHelper {
 
                 // 2. Per-game FPS Cap via Android 12+ GameManager (works on AOSP / Pixel / Samsung / Xiaomi)
                 if (fpsCap > 0) {
-                    lastFpsCapPkg = pkg
-                    setupSb.append("(cmd game set --mode performance --fps ").append(fpsCap).append(" ").append(pkg)
-                        .append(" >/dev/null 2>&1 || device_config put game_overlay ").append(pkg)
+                    lastFpsCapPkg = safePkg
+                    setupSb.append("(cmd game set --mode performance --fps ").append(fpsCap).append(" ").append(safePkg)
+                        .append(" >/dev/null 2>&1 || device_config put game_overlay ").append(safePkg)
                         .append(" mode=2,fps=").append(fpsCap).append(":mode=3,fps=").append(fpsCap)
-                        .append(" >/dev/null 2>&1 || true); cmd game mode performance ").append(pkg).append(" >/dev/null 2>&1 || true; ")
+                        .append(" >/dev/null 2>&1 || true); cmd game mode performance ").append(safePkg).append(" >/dev/null 2>&1 || true; ")
                 }
 
                 // 3. Per-game Refresh Rate Lock: backup & write all 7 AOSP + Vivo Settings keys
@@ -451,7 +466,7 @@ object ShizukuHelper {
 
                 // 5. Launch game activity
                 val launchCmd = "sleep 1; " +
-                    "ACT=${dl}(cmd package resolve-activity --brief $pkg | tr -d '\\r' | tail -n 1); " +
+                    "ACT=${dl}(cmd package resolve-activity --brief $safePkg | tr -d '\\r' | tail -n 1); " +
                     "am start --user 0 -n \"${dl}ACT\" > /dev/null 2>&1"
                 val launchProc = newShellProcess(arrayOf("sh", "-c", launchCmd))
                 launchProc.waitFor()
@@ -460,7 +475,7 @@ object ShizukuHelper {
                 val needsRestore = (factor != 100 && factor > 0) || fpsCap > 0 || effectiveHz > 0
                 if (needsRestore) {
                     val waitProc = newShellProcess(
-                        arrayOf("sh", "-c", "sleep 8; while pidof $pkg > /dev/null 2>&1; do sleep 3; done")
+                        arrayOf("sh", "-c", "sleep 8; while pidof $safePkg > /dev/null 2>&1; do sleep 3; done")
                     )
                     waitProc.waitFor()
 
@@ -473,10 +488,10 @@ object ShizukuHelper {
                             restoreSb.append("wm size reset; wm density reset; ")
                         }
                         if (fpsCap > 0) {
-                            if (lastFpsCapPkg == pkg) lastFpsCapPkg = ""
-                            restoreSb.append("cmd game reset ").append(pkg)
+                            if (lastFpsCapPkg == safePkg) lastFpsCapPkg = ""
+                            restoreSb.append("cmd game reset ").append(safePkg)
                                 .append(" >/dev/null 2>&1 || true; device_config delete game_overlay ")
-                                .append(pkg).append(" >/dev/null 2>&1 || true; ")
+                                .append(safePkg).append(" >/dev/null 2>&1 || true; ")
                         }
                         if (effectiveHz > 0) {
                             restoreSb.append(buildRestoreRefreshSettingsCmd()).append("; ")

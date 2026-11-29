@@ -58,12 +58,6 @@ jobs:
             echo "keystore_file=" >> $GITHUB_OUTPUT
           fi
 
-      - name: Install Gradle 8.4
-        run: |
-          wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip -P /tmp
-          sudo unzip -q -d /opt/gradle /tmp/gradle-8.4-bin.zip
-          echo "/opt/gradle/gradle-8.4/bin" >> $GITHUB_PATH
-
       - name: Accept Android SDK Licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
 
@@ -100,23 +94,37 @@ jobs:
           echo "version_name=$VER_NAME" >> $GITHUB_OUTPUT
           echo "version_code=$VER_CODE" >> $GITHUB_OUTPUT
 
-          # Extract annotated tag message (if any) so in-app OTA updater shows clean changelog
-          TAG_MSG=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || true)
-          {
-            echo "tag_notes<<EOF_NOTES"
-            echo "$TAG_MSG"
-            echo "EOF_NOTES"
-          } >> $GITHUB_OUTPUT
-
-      - name: Build Signed APK
+      - name: Build Signed APK & Generate SHA-256
+        id: build_apk
         env:
           KEYSTORE_FILE: ${{ steps.decode_keystore.outputs.keystore_file }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          gradle assembleRelease -PversionCode=${{ steps.check_release.outputs.version_code }} -PversionName=${{ steps.check_release.outputs.version_name }} --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk"
+          chmod +x ./gradlew
+          ./gradlew assembleRelease -PversionCode=${{ steps.check_release.outputs.version_code }} -PversionName=${{ steps.check_release.outputs.version_name }} --no-daemon --stacktrace
+          APK_NAME="GameUpscaler-${{ steps.check_release.outputs.tag }}.apk"
+          APK_PATH="app/build/outputs/apk/release/${APK_NAME}"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_PATH"
+          (cd app/build/outputs/apk/release && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
+          SHA256=$(awk '{print $1}' "${APK_PATH}.sha256")
+          echo "sha256=$SHA256" >> $GITHUB_OUTPUT
+
+          # Build rich release body from annotated tag message + SHA-256 verification block
+          TAG="${{ steps.check_release.outputs.tag }}"
+          git fetch --tags --force >/dev/null 2>&1 || true
+          TAG_MSG=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG}" 2>/dev/null || true)
+          {
+            echo "release_body<<EOF_RELEASE_BODY"
+            if [ -n "$TAG_MSG" ]; then
+              echo "$TAG_MSG"
+              echo ""
+            fi
+            echo "### 🔐 Verification (SHA-256)"
+            echo "\`${APK_NAME}\`: \`${SHA256}\`"
+            echo "EOF_RELEASE_BODY"
+          } >> $GITHUB_OUTPUT
 
       - name: Wipe Temporary Keystore
         if: always()
@@ -126,7 +134,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: GameUpscaler-${{ steps.check_release.outputs.tag }}
-          path: app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk
+          path: |
+            app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk
+            app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk.sha256
 
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
@@ -134,8 +144,10 @@ jobs:
         with:
           tag_name: ${{ steps.check_release.outputs.tag }}
           name: "GameUpscaler ${{ steps.check_release.outputs.tag }}"
-          body: ${{ steps.check_release.outputs.tag_notes }}
-          files: app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk
-          generate_release_notes: true
+          body: ${{ steps.build_apk.outputs.release_body }}
+          files: |
+            app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk
+            app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk.sha256
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

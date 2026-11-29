@@ -44,7 +44,7 @@
     <!-- Hardware Telemetry Cards -->
     <string name="sec_telemetry">THÔNG SỐ PHẦN CỨNG THỜI GIAN THỰC</string>
     <string name="card_ram_title">RAM &amp; Bộ nhớ</string>
-    <string name="card_ram_sub">LPDDR5X + Bộ nhớ flash</string>
+    <string name="card_ram_sub">RAM &amp; Bộ nhớ trong</string>
     <string name="ram_usage_fmt">RAM khả dụng: %1$s GB / %2$s GB (%3$s GB trống)</string>
     <string name="storage_fmt">Bộ nhớ trong: Còn trống %1$s GB / %2$s GB</string>
 

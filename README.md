@@ -5,17 +5,16 @@
 </p>
 
 <p align="center">
-  <b>Tăng độ nét game (SSAA 1.10x – 1.25x) & Thanh đo thông số phần cứng thời gian thực (FPS, Watt, Nhiệt độ, GPU Load) qua Shizuku</b><br />
-  <i>Giao diện Jetpack Compose (Material 3) • Hoàn toàn miễn phí • Mã nguồn mở 100% • Không cần Root • Không quảng cáo</i>
+  <b>Tăng độ nét game (SSAA), Khóa tần số quét (Hz / FPS Cap) & Thanh đo thông số phần cứng thời gian thực qua Root (su) hoặc Shizuku</b><br />
+  <i>Jetpack Compose (Material 3) • 100% Mã nguồn mở • Không quảng cáo • Không theo dõi dữ liệu</i>
 </p>
 
 <p align="center">
   <a href="https://github.com/hoanfnho7/GameUpscaler/releases/latest">
     <img src="https://img.shields.io/github/v/release/hoanfnho7/GameUpscaler?style=for-the-badge&color=00E676&label=Latest%20Release" alt="Latest Release" />
   </a>
-  <img src="https://img.shields.io/badge/Android-8.0%20%E2%80%93%2015%2B-blue.svg?style=for-the-badge" alt="Android" />
-  <img src="https://img.shields.io/badge/Root-Not%20Required-success.svg?style=for-the-badge" alt="No Root" />
-  <img src="https://img.shields.io/badge/Powered%20By-Shizuku-green.svg?style=for-the-badge" alt="Shizuku" />
+  <img src="https://img.shields.io/badge/Android-8.0%20%E2%80%93%2016-blue.svg?style=for-the-badge" alt="Android" />
+  <img src="https://img.shields.io/badge/Mode-Root%20%7C%20Shizuku-success.svg?style=for-the-badge" alt="Root or Shizuku" />
   <img src="https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge" alt="MIT License" />
 </p>
 
@@ -39,101 +38,86 @@
 
 ## 🇻🇳 Tiếng Việt
 
-**GameUpscaler** là công cụ tối ưu hóa trải nghiệm chơi game chuyên nghiệp trên Android. Ứng dụng tích hợp công nghệ **Super-Sampling Anti-Aliasing (SSAA)** can thiệp qua **Shizuku API** để nâng độ phân giải render ảo (1.10x – 1.25x), giúp hình ảnh trong game mịn màng, triệt tiêu viền răng cưa 3D mà vẫn giữ nguyên tỉ lệ cảm ứng chính xác 100%.
+**GameUpscaler** là công cụ tối ưu hóa đồ họa và giám sát hiệu năng phần cứng mã nguồn mở cho Android, hỗ trợ linh hoạt cả **máy chưa Root (qua Shizuku)** lẫn **máy đã Root (`su` — Magisk / KernelSU / APatch)**.
 
-Bên cạnh đó, ứng dụng trang bị **Thanh đo phần cứng nổi (Floating HUD Telemetry)** thời gian thực và hệ thống **Biểu đồ ghi log hiệu năng (Performance Analytics)** chuẩn xác, không làm tụt xung hay ảnh hưởng hiệu năng chơi game.
+### 🌟 Tính năng chính
 
-### 🌟 Điểm nổi bật ở phiên bản mới
-
-- **Giao diện Jetpack Compose (Material 3)**: Hiện đại, mượt mà, hỗ trợ chuyển đổi Light/Dark mode đồng bộ, đa ngôn ngữ (Tiếng Việt & English).
-- **Tăng độ nét SSAA tự động**: Tự nhận diện game, áp tỷ lệ tăng nét theo từng game và tự động khôi phục độ phân giải gốc ngay khi đóng game.
-- **Thanh đo HUD phân tầng (Layered Telemetry)**:
-  - **Nhịp nhanh (150ms – 300ms)**: FPS SurfaceFlinger & DRM node (chính xác 0.1), Công suất xả/sạc pin tức thời (Watt), Mức tải GPU thực tế qua node sysfs (`/sys/class/kgsl/...`).
-  - **Nhịp 1 giây (1000ms)**: Đồng bộ nhiệt độ từ các cụm cảm biến SoC, CPU (nhân Prime, Titanium, Gold, Oryon...), GPU, Pin, RAM DDR, Camera, Vỏ máy (Skin).
-  - **Nhịp 3 giây (3000ms)**: Bộ nhớ VRAM đồ họa (`dumpsys gpu`), RAM hệ thống và dò tự động game đang hiển thị.
-- **Tùy biến hiển thị thông minh**:
-  - Dạng ngang tự động bung 1 dòng trên màn hình xoay ngang (Landscape), tự động xuống dòng đều lề trái ở màn hình dọc (Portrait).
-  - Hỗ trợ Display Cutout (Short Edges) tràn viền không bị giới hạn camera nốt ruồi / tai thỏ.
-  - Tùy chỉnh tỷ lệ kích thước (Scale), độ mờ nền kính (Glassmorphism), cảnh báo màu theo ngưỡng nhiệt.
-- **Phím tắt Control Center (Quick Settings Tile)**: Bật/tắt thanh đo HUD nhanh từ thanh cài đặt nhanh của Android mà không cần mở ứng dụng.
-- **Ghi log & Biểu đồ hiệu năng**: Chạm nút ● REC trên HUD để lưu lại thông số cả trận, hiển thị biểu đồ FPS, 1% Low, mức tiêu thụ điện năng (mWh).
-
----
-
-### 📱 Các màn hình chính trong ứng dụng
-
-1. **📊 Trang chủ (System Monitor)**:
-   - Trạng thái kết nối Shizuku và độ phân giải / mật độ điểm ảnh (density) màn hình gốc.
-   - Dung lượng RAM đang dùng và RAM khả dụng.
-   - Trạng thái Pin, mức tiêu thụ điện năng tức thời (Watt), nhiệt độ Pin và nhiệt độ SoC.
-   - Nút **Khôi phục màn hình gốc (Reset)** tức thì bất cứ lúc nào.
-   - Danh sách game đã ghim để mở nhanh.
-
-2. **⚡ Kho Game & Khử răng cưa (SSAA Upscaler)**:
-   - Cài đặt tỷ lệ khử răng cưa mặc định:
-     - **1.10x**: Mát máy, nhẹ nhàng, siêu tiết kiệm pin.
-     - **1.15x (Khuyên dùng)**: Cân bằng lý tưởng giữa độ nét đồ họa và FPS mượt mà.
-     - **1.20x**: Hình ảnh sắc nét cao cho các dòng máy tầm trung khá trở lên.
-     - **1.25x**: Khử răng cưa tối đa cho các dòng máy Flagship.
-   - Quản lý danh sách game, tìm kiếm, ghim yêu thích (`⭐`), cấu hình tỷ lệ riêng cho từng game.
-   - Khởi chạy game với SSAA và tự động hoàn tác về màn hình gốc khi thoát game.
-
-3. **🎛️ Thanh trạng thái (HUD Overlay Settings)**:
-   - Live Preview giả lập hiển thị thực tế theo từng tùy chỉnh.
-   - Chọn Preset bố cục: **Ngang**, **Cột dọc**, **Mini Dot**.
-   - Điều chỉnh độ mờ nền kính (Đậm, Kính mờ, Trong suốt, Chỉ chữ).
-   - Thanh trượt kích thước HUD (Scale) & công tắc ẩn nhãn (chỉ hiện số siêu gọn).
-   - Bật/tắt tự do 13 loại thông số phần cứng theo nhu cầu.
-
-4. **📈 Phân tích hiệu năng (Performance Analytics)**:
-   - Danh sách các phiên ghi nhận hiệu năng (Session logs).
-   - Biểu đồ thời gian thực: FPS, Công suất (W), Nhiệt độ Pin & SoC, Mức tải GPU/VRAM.
-   - Đo lường chỉ số chuẩn eSports: FPS trung bình, FPS tối đa/tối thiểu, 1% Low FPS.
+- **Chạy song song Root (`su`) & Shizuku**:
+  - Máy chưa Root: hoạt động đầy đủ SSAA, khóa Hz/FPS, đo FPS/Watt/nhiệt độ/CPU/RAM/VRAM qua **Shizuku**.
+  - Máy đã Root (`su`): tự động phát hiện và mở khóa toàn bộ cảm biến bị SELinux hạn chế trên Android 14–16 như **% tải GPU**, **Xung nhịp GPU (MHz)** và **chuẩn bộ nhớ UFS**.
+- **Tăng độ nét SSAA & Khóa tần số quét theo từng game**:
+  - Nâng độ phân giải render ảo (`1.10x – 1.25x` hoặc tùy chỉnh), tự động khôi phục độ phân giải gốc & tần số quét ngay khi thoát game.
+  - Khóa tần số quét màn hình (Hz) đọc động theo phần cứng màn hình thực tế (hỗ trợ cả cơ chế Vivo/iQOO OriginOS RMS Binder) và FPS Cap.
+- **Thanh đo phần cứng nổi (Floating HUD — 17 thông số tùy chọn)**:
+  - **Luồng nhanh (150ms – 300ms)**: FPS thực (`SurfaceFlinger --timestats` + DRM node), Frame-Time mượt hóa 8 mẫu (`ms`), Công suất điện tức thời (`W`, hỗ trợ hiệu chuẩn pin 2 cell `2x`), Mức tải GPU (`%`).
+  - **Luồng độc lập 1s / 2s (chống đứng số)**: Tải CPU (`%` từ `/proc/stat`), Xung nhịp CPU (`GHz`), Xung nhịp GPU (`MHz`), VRAM (`MB`), **RAM Hệ thống (`GB`)** & **RAM App/Game (`MB/GB`)** tách riêng rõ ràng, Nhiệt độ **Pin, SoC, CPU, GPU, DDR, Camera, Vỏ máy (Skin)**.
+  - Bố cục **Ngang**, **Cột dọc**, **Mini Dot**, kéo chỉnh tỷ lệ kích thước liên tục (`0.3x – 1.5x`), ẩn nhãn siêu gọn, hỗ trợ tràn viền Display Cutout, và **Thermal Guard** cảnh báo quá nhiệt / tự hạ SSAA.
+- **Phím tắt Control Center (Quick Settings Tile)** & **Ghi log biểu đồ hiệu năng**:
+  - Chạm trực tiếp vào thanh đo HUD để bắt đầu/dừng ghi (`● REC`), xem lại biểu đồ FPS, 1% Low FPS, Janks, Công suất (`W` / `mWh`), Nhiệt độ và xuất file CSV.
+- **Tự động kiểm tra & cập nhật trong app (OTA)**:
+  - Tự thông báo khi có bản phát hành mới trên GitHub, hiển thị danh sách thay đổi và tải cài đặt trực tiếp ngay trong ứng dụng.
 
 ---
 
-### 🚀 Hướng dẫn cài đặt & Kích hoạt Shizuku
+### 🔐 Minh bạch Quyền & Bảo mật (Permissions & Privacy)
 
-1. Cài đặt app **[Shizuku](https://shizuku.rikka.app)** từ Google Play hoặc GitHub.
-2. Mở Shizuku và kích hoạt qua **Ghép nối không dây (Wireless Debugging)** hoặc cắm máy tính chạy lệnh ADB (không cần Root).
-   > 💡 *Lưu ý cho Xiaomi/HyperOS, Vivo/iQOO, Oppo/Realme:* Hãy bật thêm mục **Gỡ lỗi không dây (Cài đặt bảo mật)** trong Tùy chọn nhà phát triển để Shizuku có quyền chỉnh kích thước màn hình.
-3. Mở **GameUpscaler**, cấp quyền **Hiển thị trên ứng dụng khác (Overlay)** để sử dụng thanh đo HUD.
-4. Chọn mức SSAA mong muốn (khuyên dùng `1.15x`), chọn game và bắt đầu trải nghiệm!
+Ứng dụng **không chứa quảng cáo, không SDK theo dõi, không gửi bất kỳ dữ liệu cá nhân nào ra máy chủ bên ngoài**. Toàn bộ mã nguồn được biên dịch tự động trên GitHub Actions kèm mã kiểm tra **SHA-256**.
+
+| Quyền / Cơ chế | Mục đích sử dụng duy nhất |
+| :--- | :--- |
+| **Root (`su`) / Shizuku** | Chỉnh độ phân giải `wm size/density`, khóa Hz/FPS, đọc `SurfaceFlinger`, `dumpsys gpu`, `/proc/stat`, cảm biến nhiệt độ `/sys/class/thermal`. |
+| `SYSTEM_ALERT_WINDOW` | Vẽ thanh đo thông số phần cứng nổi trên màn hình game. |
+| `QUERY_ALL_PACKAGES` | Liệt kê danh sách ứng dụng/game đã cài để người dùng chọn cấu hình riêng cho từng game. |
+| `INTERNET` | **Chỉ** gọi `api.github.com/repos/hoanfnho7/GameUpscaler/releases/latest` để kiểm tra bản cập nhật mới và tải APK từ GitHub Releases khi người dùng bấm đồng ý. |
+| `REQUEST_INSTALL_PACKAGES` | Mở trình cài đặt hệ thống Android sau khi người dùng tải xong bản cập nhật APK trong app. |
+| `FOREGROUND_SERVICE` | Giữ thanh đo HUD hoạt động ổn định, không bị hệ thống đóng ngầm khi đang chơi game. |
+
+---
+
+### 🚀 Cài đặt & Sử dụng
+
+1. Tải file `.apk` mới nhất tại **[GitHub Releases](https://github.com/hoanfnho7/GameUpscaler/releases/latest)** (có thể đối chiếu mã `SHA-256` kèm theo).
+2. **Nếu máy đã Root (Magisk / KernelSU / APatch)**: Mở **GameUpscaler** → cấp quyền Superuser ở **Bước 1** (không cần cài Shizuku).
+3. **Nếu máy chưa Root**: Cài và kích hoạt **[Shizuku](https://shizuku.rikka.app)** qua Gỡ lỗi không dây (Wireless Debugging) hoặc ADB → cấp quyền cho **GameUpscaler**.
+   > 💡 *Lưu ý cho Vivo/iQOO (OriginOS), Xiaomi (HyperOS), Oppo/Realme:* Bật thêm mục **Gỡ lỗi USB (Cài đặt bảo mật)** / **Disable permission monitoring** trong Tùy chọn nhà phát triển để chỉnh kích thước màn hình.
+4. Cấp quyền **Hiển thị trên ứng dụng khác (Overlay)** và tắt tối ưu hóa pin cho app.
 
 ---
 
 ## 🇺🇸 English
 
-**GameUpscaler** is a modern, open-source Android optimization tool built with **Jetpack Compose (Material 3)**. It harnesses **Super-Sampling Anti-Aliasing (SSAA)** through **Shizuku API** to render 3D games at higher internal resolutions (1.10x – 1.25x), eliminating jagged edges while perfectly preserving native touch mapping.
-
-In addition, it features an advanced in-game **Hardware Telemetry Floating HUD** and full **Performance Analytics** with interactive charts.
+**GameUpscaler** is an open-source Android graphics upscaler (SSAA), per-game refresh-rate/FPS manager, and real-time hardware telemetry HUD built with **Jetpack Compose (Material 3)**. It works seamlessly with **Root (`su`)** or **non-root Shizuku**.
 
 ### ✨ Key Features
 
-- **100% Free & Open Source**: No ads, no analytics trackers, no root required.
-- **Full Material 3 Jetpack Compose UI**: Seamless Light/Dark theme switching, multi-language support (Vietnamese & English).
-- **SSAA Resolution Upscaler**:
-  - 4 presets (1.10x, 1.15x Recommended, 1.20x, 1.25x) or custom scaling.
-  - Automatically reverts to native screen dimensions upon exiting the game.
-  - Per-game custom profiles and game library manager.
-- **Layered Hardware Telemetry HUD**:
-  - **Fast Polling (150ms – 300ms)**: Real-time 0.1 precise FPS (SurfaceFlinger & DRM node), instant power wattage (W), real GPU core utilization via sysfs.
-  - **1s Cadence (1000ms)**: Temperature tracking across CPU cores (including Prime/Titanium/Gold/Oryon clusters), GPU, SoC, Battery, DDR, Camera, and Skin.
-  - **3s Cadence (3000ms)**: VRAM buffer, system RAM usage, and foreground app tracking.
-- **Adaptive Layout Engine**:
-  - Single-line horizontal layout in Landscape mode; neat left-aligned multi-row wrap in Portrait mode.
-  - Cutout short edges support ensuring edge-to-edge drawing across camera punch-holes.
-- **Control Center Quick Settings Tile**: One-tap toggle for the HUD directly from Android's status bar.
-- **In-Game Session Recorder & Charting**: Tap ● REC on HUD to log gameplay telemetry and view FPS stability curves, 1% Low FPS, and energy metrics.
+- **Dual Privilege Engine (Root `su` & Shizuku)**:
+  - Works without root via **Shizuku** (`wm size/density`, SurfaceFlinger FPS, thermal sensors, RAM/VRAM).
+  - Automatically unlocks SELinux-restricted hardware counters (**GPU Load %**, **GPU Clock MHz**, **UFS spec version**, direct kernel battery sensor) when running on a **Rooted** device (Magisk / KernelSU / APatch).
+- **Per-Game SSAA, Refresh Rate Lock & FPS Cap**:
+  - Render games at `1.10x – 1.25x` (or custom scale) with automatic restore to native resolution & refresh rate when exiting the game.
+  - Dynamic display refresh-rate detection (`DisplayManager.supportedModes`) + Vivo/iQOO OriginOS RMS Binder refresh-rate lock support.
+- **17-Metric Floating Telemetry HUD**:
+  - **Fast Loop (150ms – 300ms)**: Precise 0.1 FPS (`SurfaceFlinger --timestats` + DRM fallback), 8-frame rolling Frame-Time (`ms`), instant Wattage (`W`, with Dual-Cell `2x` calibration), GPU Load (`%`).
+  - **Dedicated 1s/2s Stats Loop**: CPU Load (`%`), CPU Clock (`GHz`), GPU Clock (`MHz`), VRAM (`MB`), separated **System RAM (`GB`)** & **App/Game RAM (`MB/GB`)**, and live **Battery, SoC, CPU, GPU, DDR, Camera, Skin** temperatures.
+  - Horizontal / Vertical / Mini Dot presets, continuous `0.3x – 1.5x` scaling, concise mode, Display Cutout support, Quick Settings Tile, and **Thermal Guard**.
+- **Session Recording & Analytics**: Tap HUD to record (`● REC`) FPS, 1% Low FPS, janky frames, Wattage/mWh, and temperatures with interactive charts & CSV export.
+- **In-App OTA Updater**: Automatically checks GitHub Releases, previews release notes, and downloads/installs updates directly inside the app.
 
----
+### 🔐 Privacy & Permissions
 
-### 📥 Download & Installation
+Zero ads, zero analytics, zero third-party servers. `INTERNET` is strictly used to query GitHub Releases API (`hoanfnho7/GameUpscaler`) and download official APKs when requested by the user. Every official release APK is signed via GitHub Actions Secrets and ships with a `.sha256` checksum.
 
-1. Grab the latest APK from the **[Releases](https://github.com/hoanfnho7/GameUpscaler/releases)** page.
-2. Ensure **[Shizuku](https://shizuku.rikka.app)** is running on your device (via Wireless Debugging or ADB).
-3. Grant **Draw over other apps** (Overlay permission) when prompted.
-4. Launch your game via GameUpscaler with your preferred SSAA factor!
+### 🛠️ Build from Source
+
+Anyone can audit and build the APK directly from source:
+
+```bash
+git clone https://github.com/hoanfnho7/GameUpscaler.git
+cd GameUpscaler
+./gradlew assembleRelease
+```
+
+*(Release builds without a local `keystore.properties` automatically fall back to Android's debug signing key for local verification.)*
 
 ---
 

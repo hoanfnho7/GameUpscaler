@@ -549,7 +549,7 @@ private fun AboutDialog(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = if (isVi) "Giấy phép: GNU General Public License v3.0" else "License: GNU GPL v3.0",
+                            text = if (isVi) "Giấy phép: MIT License" else "License: MIT License",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
