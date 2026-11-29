@@ -8,13 +8,77 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.SystemServiceHelper
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
+enum class PrivilegeMode {
+    NONE,
+    ROOT,
+    SHIZUKU
+}
+
 object ShizukuHelper {
-    fun isBinderAlive(): Boolean {
+    @Volatile
+    private var rootChecked = false
+
+    @Volatile
+    private var rootGranted = false
+
+    fun hasSuBinary(): Boolean {
+        val paths = arrayOf(
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/sbin/su",
+            "/su/bin/su",
+            "/vendor/bin/su",
+            "/data/adb/ksu/bin/su",
+            "/data/adb/ap/bin/su",
+            "/data/adb/magisk/su"
+        )
+        return paths.any { File(it).exists() }
+    }
+
+    fun isRootAvailable(forceRefresh: Boolean = false): Boolean {
+        if (rootChecked && !forceRefresh) return rootGranted
+        if (!hasSuBinary()) {
+            rootChecked = true
+            rootGranted = false
+            return false
+        }
+        var proc: Process? = null
+        return try {
+            proc = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
+            val finished = proc.waitFor(3000, TimeUnit.MILLISECONDS)
+            val out = if (finished) {
+                BufferedReader(InputStreamReader(proc.inputStream)).use { it.readText() }
+            } else {
+                ""
+            }
+            val ok = finished && proc.exitValue() == 0 && out.contains("uid=0")
+            rootChecked = true
+            rootGranted = ok
+            ok
+        } catch (_: Exception) {
+            rootChecked = true
+            rootGranted = false
+            false
+        } finally {
+            try { proc?.destroy() } catch (_: Exception) {}
+        }
+    }
+
+    fun requestRootAsync(onResult: (Boolean) -> Unit) {
+        thread(name = "RootCheck") {
+            val ok = isRootAvailable(forceRefresh = true)
+            onResult(ok)
+        }
+    }
+
+    fun isShizukuReady(): Boolean {
         return try {
             Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } catch (_: Exception) {
@@ -22,7 +86,28 @@ object ShizukuHelper {
         }
     }
 
+    fun getPrivilegeMode(): PrivilegeMode {
+        return when {
+            isRootAvailable() -> PrivilegeMode.ROOT
+            isShizukuReady() -> PrivilegeMode.SHIZUKU
+            else -> PrivilegeMode.NONE
+        }
+    }
+
+    // Unified privileged check: true if EITHER Root (su) OR Shizuku is granted & active
+    fun isBinderAlive(): Boolean {
+        return isRootAvailable() || isShizukuReady()
+    }
+
     fun newShellProcess(cmd: Array<String>): Process {
+        if (isRootAvailable()) {
+            val rootCmd = when {
+                cmd.size == 1 && cmd[0] == "sh" -> arrayOf("su")
+                cmd.size >= 3 && cmd[0] == "sh" && cmd[1] == "-c" -> arrayOf("su", "-c", cmd[2])
+                else -> arrayOf("su", "-c", cmd.joinToString(" "))
+            }
+            return Runtime.getRuntime().exec(rootCmd)
+        }
         val m = Shizuku::class.java.getDeclaredMethod(
             "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
         )
@@ -31,6 +116,7 @@ object ShizukuHelper {
     }
 
     fun ensureReady(ctx: Context): Boolean {
+        if (isRootAvailable()) return true
         return try {
             if (!Shizuku.pingBinder()) {
                 Toast.makeText(ctx, Lang.str(ctx, R.string.toast_start_shizuku), Toast.LENGTH_LONG).show()
@@ -118,7 +204,7 @@ object ShizukuHelper {
 
     fun isVivoRmsAvailable(): Boolean {
         return try {
-            if (!isBinderAlive()) return false
+            if (!isShizukuReady()) return false
             val binder = SystemServiceHelper.getSystemService("rms")
             binder != null && binder.isBinderAlive
         } catch (_: Throwable) {
@@ -141,7 +227,7 @@ object ShizukuHelper {
 
     private fun transactVivoRms(hz: Int): Boolean {
         return try {
-            if (!isBinderAlive()) return false
+            if (!isShizukuReady()) return false
             val raw = SystemServiceHelper.getSystemService("rms") ?: return false
             val wrapped = ShizukuBinderWrapper(raw)
             if (!wrapped.isBinderAlive) return false
@@ -256,10 +342,12 @@ object ShizukuHelper {
                 proc.waitFor()
                 if (lines.size >= 2) {
                     val parts = lines[0].split("x")
-                    val w = parts.getOrNull(0)?.toIntOrNull() ?: 1440
-                    val h = parts.getOrNull(1)?.toIntOrNull() ?: 3168
-                    val den = lines[1].toIntOrNull() ?: 624
-                    onResult(w, h, den)
+                    val w = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                    val h = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    val den = lines[1].toIntOrNull() ?: 0
+                    if (w > 0 && h > 0 && den > 0) {
+                        onResult(w, h, den)
+                    }
                 }
             } catch (_: Exception) {}
         }

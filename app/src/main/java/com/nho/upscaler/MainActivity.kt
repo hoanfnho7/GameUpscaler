@@ -18,10 +18,10 @@ class MainActivity : ComponentActivity() {
         // Edge-to-edge window setup for Jetpack Compose Material 3
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        // Shizuku physical display query on startup
-        if (ShizukuHelper.ensureReady(this)) {
-            ShizukuHelper.fetchPhysicalDisplay { w, h, den ->
-                // Physical display cached in ShizukuHelper
+        // Query physical display via Root or Shizuku in background on startup
+        ShizukuHelper.requestRootAsync { hasRoot ->
+            if (hasRoot || ShizukuHelper.isShizukuReady()) {
+                ShizukuHelper.fetchPhysicalDisplay { _, _, _ -> }
             }
         }
 
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (ShizukuHelper.ensureReady(this)) {
+        if (ShizukuHelper.isBinderAlive()) {
             ShizukuHelper.fetchPhysicalDisplay { _, _, _ -> }
         }
     }

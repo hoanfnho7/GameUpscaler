@@ -503,7 +503,7 @@ private fun LiveHudPreviewCanvas(
                                         .background(accentColor)
                                 )
                                 Text(
-                                    text = "HUD PRO",
+                                    text = "HUD",
                                     fontSize = 9.sp,
                                     color = mutedLabel,
                                     fontFamily = FontFamily.Monospace,
@@ -1181,7 +1181,7 @@ private fun HudMetricsListCard(
                     MetricItemDef("m_soc_temp", "Nhiệt độ đỉnh SoC (°C)", "Điểm nóng cao nhất trên die vi xử lý", Icons.Default.Thermostat),
                     MetricItemDef("m_cpu_temp", "Nhiệt độ lõi CPU (°C)", "Cảm biến nhiệt độ nhân CPU Prime/Gold", Icons.Default.Thermostat),
                     MetricItemDef("m_gpu_temp", "Nhiệt độ lõi GPU (°C)", "Cảm biến nhiệt vùng bóng bán dẫn đồ họa", Icons.Default.Thermostat),
-                    MetricItemDef("m_ddr_temp", "Nhiệt độ RAM DDR (°C)", "Cảm biến chip nhớ LPDDR5X", Icons.Default.Memory),
+                    MetricItemDef("m_ddr_temp", "Nhiệt độ RAM DDR (°C)", "Cảm biến nhiệt độ chip nhớ RAM DDR", Icons.Default.Memory),
                     MetricItemDef("m_cam_temp", "Nhiệt độ cụm Camera (°C)", "Nhiệt tản lan sang khu vực mô-đun camera", Icons.Default.CameraAlt),
                     MetricItemDef("m_skin_temp", "Nhiệt độ vỏ / bo mạch (°C)", "Nhiệt độ khung viền/mặt lưng tiếp xúc tay", Icons.Default.PhoneAndroid),
                     MetricItemDef("m_ram", "RAM Hệ thống (GB)", "Tổng dung lượng RAM đang dùng trên toàn máy", Icons.Default.Memory),
@@ -1201,7 +1201,7 @@ private fun HudMetricsListCard(
                     MetricItemDef("m_soc_temp", "SoC Peak Temp (°C)", "Hottest die sensor on SoC processor", Icons.Default.Thermostat),
                     MetricItemDef("m_cpu_temp", "CPU Core Temp (°C)", "Prime/Performance CPU cluster temperature", Icons.Default.Thermostat),
                     MetricItemDef("m_gpu_temp", "GPU Core Temp (°C)", "Graphics hardware silicon temperature", Icons.Default.Thermostat),
-                    MetricItemDef("m_ddr_temp", "RAM DDR Temp (°C)", "LPDDR5X memory IC temperature", Icons.Default.Memory),
+                    MetricItemDef("m_ddr_temp", "RAM DDR Temp (°C)", "DDR RAM memory IC temperature", Icons.Default.Memory),
                     MetricItemDef("m_cam_temp", "Camera Cluster Temp (°C)", "Thermal dissipation near camera sensor", Icons.Default.CameraAlt),
                     MetricItemDef("m_skin_temp", "Chassis / Skin Temp (°C)", "Outer body and grip touch temperature", Icons.Default.PhoneAndroid),
                     MetricItemDef("m_ram", "System RAM (GB)", "Total system-wide active RAM usage", Icons.Default.Memory),
@@ -1239,20 +1239,23 @@ private fun HudMetricsListCard(
                                 modifier = Modifier.size(16.dp)
                             )
                         }
-                        Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = item.title,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                             Text(
                                 text = item.desc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 3,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }

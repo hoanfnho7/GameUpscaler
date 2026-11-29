@@ -526,9 +526,9 @@ private fun AboutDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = if (isVi)
-                        "Công cụ tối ưu hóa độ phân giải hiển thị (SSAA) và hiển thị thanh đo thông số phần cứng thời gian thực qua Shizuku."
+                        "Công cụ tối ưu hóa độ phân giải hiển thị (SSAA) và hiển thị thanh đo thông số phần cứng thời gian thực qua Root / Shizuku."
                     else
-                        "Display resolution optimizer (SSAA) and real-time hardware telemetry overlay via Shizuku.",
+                        "Display resolution optimizer (SSAA) and real-time hardware telemetry overlay via Root / Shizuku.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

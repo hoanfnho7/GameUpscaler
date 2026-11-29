@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.nho.upscaler.FpsOverlayService
 import com.nho.upscaler.PerfLogManager
 import com.nho.upscaler.PrefsManager
+import com.nho.upscaler.PrivilegeMode
 import com.nho.upscaler.ShizukuHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +36,7 @@ import java.util.Locale
 data class HomeUiState(
     val isDaemonRunning: Boolean = true,
     val isShizukuReady: Boolean = false,
+    val privilegeMode: PrivilegeMode = PrivilegeMode.NONE,
     val isOverlayGranted: Boolean = false,
     val isBatteryOptIgnored: Boolean = false,
     val isDarkTheme: Boolean = true,
@@ -44,19 +46,19 @@ data class HomeUiState(
     val ramUsedPct: Int = 0,
     val freeUfsGb: Int = 0,
     val memorySpecLabel: String = "RAM • Storage",
-    val batteryPct: Int = 80,
+    val batteryPct: Int = 0,
     val batteryTemp: Float = 0f,
     val isCharging: Boolean = false,
     val batteryStatus: String = "BÌNH THƯỜNG",
     val socName: String = "",
-    val graphicsApiLabel: String = "Vulkan API",
-    val refreshRate: Int = 120,
-    val nativeW: Int = 1080,
-    val nativeH: Int = 2400,
-    val nativeDen: Int = 420,
-    val targetW: Int = 1242,
-    val targetH: Int = 2760,
-    val targetDen: Int = 483,
+    val graphicsApiLabel: String = "",
+    val refreshRate: Int = 0,
+    val nativeW: Int = 0,
+    val nativeH: Int = 0,
+    val nativeDen: Int = 0,
+    val targetW: Int = 0,
+    val targetH: Int = 0,
+    val targetDen: Int = 0,
     val sessionCount: Int = 0
 )
 
@@ -67,7 +69,7 @@ class HomeViewModel : ViewModel() {
     private var prefsMgr: PrefsManager? = null
     private var pollingJob: Job? = null
     @Volatile private var physicalDisplayLoaded = false
-    @Volatile private var hardwareSpecLoaded = false
+    @Volatile private var hardwareSpecLoadedWithPriv = false
     @Volatile private var cachedMemorySpecLabel = ""
     @Volatile private var cachedSocName = ""
     @Volatile private var cachedGraphicsApi = "Vulkan API"
@@ -233,9 +235,10 @@ class HomeViewModel : ViewModel() {
     }
 
     fun updateTelemetry(context: Context) {
-        // Shizuku
-        val shizukuReady = ShizukuHelper.isBinderAlive()
-        if (shizukuReady && !physicalDisplayLoaded) {
+        // Privilege check: Root (su) takes priority over Shizuku
+        val privMode = ShizukuHelper.getPrivilegeMode()
+        val privReady = privMode != PrivilegeMode.NONE
+        if (privReady && !physicalDisplayLoaded) {
             physicalDisplayLoaded = true
             ShizukuHelper.fetchPhysicalDisplay { w, h, den ->
                 _uiState.update { state ->
@@ -277,11 +280,11 @@ class HomeViewModel : ViewModel() {
             totalStorageBytes = stat.totalBytes
         } catch (_: Exception) {}
 
-        // One-time real hardware detection (re-runs once Shizuku becomes ready so UFS spec can be queried)
-        if (!hardwareSpecLoaded || (shizukuReady && cachedMemorySpecLabel.isEmpty())) {
+        // One-time real hardware detection (re-runs once Root/Shizuku becomes active so UFS spec_version can be queried)
+        if (cachedMemorySpecLabel.isEmpty() || (privReady && !hardwareSpecLoadedWithPriv)) {
             val ramTierGb = inferCommercialRamGb(mi.totalMem)
             val storageTierGb = if (totalStorageBytes > 0L) inferCommercialStorageGb(totalStorageBytes) else 0
-            val storageIf = detectStorageInterface(shizukuReady)
+            val storageIf = detectStorageInterface(privReady)
             cachedMemorySpecLabel = if (storageTierGb > 0) {
                 "${ramTierGb}GB RAM • $storageIf (${storageTierGb}GB)"
             } else {
@@ -289,18 +292,18 @@ class HomeViewModel : ViewModel() {
             }
             cachedSocName = getDeviceSocName()
             cachedGraphicsApi = detectGraphicsApiLabel(context)
-            hardwareSpecLoaded = true
+            if (privReady) hardwareSpecLoadedWithPriv = true
         }
 
         // Battery (synced with HUD's real kernel battery thermal sensor so Home & HUD match 100%)
         val batFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         val batIntent = context.registerReceiver(null, batFilter)
-        val level = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 80
+        val level = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 0
         val scale = batIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: 100
-        val batPct = if (level >= 0 && scale > 0) (level * 100) / scale else 80
+        val batPct = if (level >= 0 && scale > 0) (level * 100) / scale else 0
         val tempRaw = batIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
         val stickyBatTemp = if (tempRaw > 0) tempRaw / 10f else 0f
-        val batTemp = readSyncedBatteryTempC(stickyBatTemp, shizukuReady)
+        val batTemp = readSyncedBatteryTempC(stickyBatTemp, privReady)
         val status = batIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val isCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
         val batStatus = if (isCharging) "ĐANG SẠC" else if (batTemp >= 43f) "QUÁ NHIỆT" else "BÌNH THƯỜNG"
@@ -334,7 +337,8 @@ class HomeViewModel : ViewModel() {
 
         _uiState.update {
             it.copy(
-                isShizukuReady = shizukuReady,
+                isShizukuReady = privReady,
+                privilegeMode = privMode,
                 isOverlayGranted = overlayGranted,
                 isBatteryOptIgnored = batteryIgnored,
                 ramUsedGb = usedRam,
@@ -376,6 +380,30 @@ class HomeViewModel : ViewModel() {
     }
 
     fun requestShizukuPermission(context: Context) {
+        if (ShizukuHelper.hasSuBinary() && !ShizukuHelper.isRootAvailable()) {
+            ShizukuHelper.requestRootAsync { granted ->
+                if (granted) {
+                    viewModelScope.launch {
+                        withContext(Dispatchers.IO) { updateTelemetry(context.applicationContext) }
+                        val msg = if (_uiState.value.currentLang == "VI") {
+                            "Đã kích hoạt chế độ Root (SU) thành công!"
+                        } else {
+                            "Root (SU) mode activated!"
+                        }
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    viewModelScope.launch {
+                        openShizukuFallback(context)
+                    }
+                }
+            }
+            return
+        }
+        openShizukuFallback(context)
+    }
+
+    private fun openShizukuFallback(context: Context) {
         if (!ShizukuHelper.ensureReady(context)) {
             try {
                 val launchIntent = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
@@ -422,7 +450,7 @@ class HomeViewModel : ViewModel() {
             val combined = "$hardware $board ${socModelRaw.lowercase(Locale.ROOT)} ${roSocRaw.lowercase(Locale.ROOT)} $roPlatform $roChip"
             val displayModel = roSocRaw.ifBlank { socModelRaw }.trim()
 
-            when {
+            val friendly = when {
                 combined.contains("sm8850") || combined.contains("canoe") -> "Snapdragon 8 Elite Gen 5"
                 combined.contains("sun") || combined.contains("sm8750") || combined.contains("8750") || combined.contains("elite") -> "Snapdragon 8 Elite"
                 combined.contains("sm8735") -> "Snapdragon 8s Gen 4"
@@ -445,6 +473,11 @@ class HomeViewModel : ViewModel() {
                 combined.contains("exynos") -> "Samsung Exynos"
                 combined.contains("tensor") -> "Google Tensor"
                 else -> "${Build.MANUFACTURER} ${Build.HARDWARE}"
+            }
+            if (displayModel.isNotEmpty() && !friendly.contains(displayModel, ignoreCase = true)) {
+                "$friendly ($displayModel)"
+            } else {
+                friendly
             }
         } catch (_: Exception) {
             Build.HARDWARE

@@ -1271,7 +1271,7 @@ class FpsOverlayService : Service() {
                         }
                         isOverheat -> "HOT ALERT"
                         scaleLabel.isNotBlank() -> "HUD ${scaleLabel.uppercase(Locale.US)}"
-                        else -> "HUD PRO"
+                        else -> "HUD"
                     }
                     val headerTv = makeMonoText(
                         headerLabel,
@@ -1422,7 +1422,7 @@ class FpsOverlayService : Service() {
                 return true
             }
             closeShellSession()
-            if (!Shizuku.pingBinder()) return false
+            if (!ShizukuHelper.isBinderAlive()) return false
 
             val proc = ShizukuHelper.newShellProcess(arrayOf("sh"))
             // Drain stderr on a daemon thread so the 64KB kernel pipe can NEVER fill up & stall after ~5 minutes
@@ -1555,9 +1555,9 @@ class FpsOverlayService : Service() {
 
                     sb.setLength(0)
 
-                    // Chu kỳ nhanh: Đọc trực tiếp mức tải GPU (%) từ đa node sysfs (Adreno + MediaTek + Mali)
+                    // Chu kỳ nhanh: Đọc trực tiếp mức tải GPU (%) từ đa node sysfs (Adreno + Kernel GPU + MediaTek + Mali — mở khóa đầy đủ khi có Root)
                     if (showGpu) {
-                        sb.append("gload=-1; if [ -r /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage ]; then read -r gload < /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null; elif [ -r /sys/module/ged/parameters/gpu_loading ]; then read -r gload < /sys/module/ged/parameters/gpu_loading 2>/dev/null; elif [ -r /sys/class/misc/mali0/device/utilization ]; then read -r gload < /sys/class/misc/mali0/device/utilization 2>/dev/null; fi; printf \"GPU_LOAD=%s\\n\" \"\$gload\"; ")
+                        sb.append("gload=-1; if [ -r /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage ]; then read -r gload < /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null; elif [ -r /sys/kernel/gpu/gpu_busy ]; then read -r gload < /sys/kernel/gpu/gpu_busy 2>/dev/null; elif [ -r /sys/module/ged/parameters/gpu_loading ]; then read -r gload < /sys/module/ged/parameters/gpu_loading 2>/dev/null; elif [ -r /sys/class/misc/mali0/device/utilization ]; then read -r gload < /sys/class/misc/mali0/device/utilization 2>/dev/null; fi; printf \"GPU_LOAD=%s\\n\" \"\$gload\"; ")
                     }
 
                     // Chu kỳ nhanh: SurfaceFlinger Timestats và DRM FPS node

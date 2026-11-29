@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nho.upscaler.PrivilegeMode
 import com.nho.upscaler.ui.theme.TechAmber
 import com.nho.upscaler.ui.theme.TechEmerald
 import com.nho.upscaler.ui.theme.TechRed
@@ -145,10 +146,10 @@ fun HomeScreen(
                     ) {
                         PulsingDot(color = if (uiState.isShizukuReady) TechEmerald else TechAmber)
                         Text(
-                            text = if (uiState.isShizukuReady) {
-                                if (uiState.currentLang == "VI") "Dịch vụ sẵn sàng" else "Daemon Ready"
-                            } else {
-                                if (uiState.currentLang == "VI") "Chưa cấp Shizuku" else "No Shizuku"
+                            text = when (uiState.privilegeMode) {
+                                PrivilegeMode.ROOT -> if (uiState.currentLang == "VI") "Root sẵn sàng" else "Root Ready"
+                                PrivilegeMode.SHIZUKU -> if (uiState.currentLang == "VI") "Shizuku sẵn sàng" else "Shizuku Ready"
+                                PrivilegeMode.NONE -> if (uiState.currentLang == "VI") "Chưa cấp quyền" else "No Root / Shizuku"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -270,10 +271,10 @@ private fun HeroStatusCard(
                     ) {
                         PulsingDot(color = if (uiState.isShizukuReady) TechEmerald else TechAmber)
                         Text(
-                            text = if (uiState.isShizukuReady) {
-                                if (uiState.currentLang == "VI") "KẾT NỐI SHIZUKU: SẴN SÀNG" else "SHIZUKU: CONNECTED"
-                            } else {
-                                if (uiState.currentLang == "VI") "KẾT NỐI SHIZUKU: CHƯA CẤP" else "SHIZUKU: DISCONNECTED"
+                            text = when (uiState.privilegeMode) {
+                                PrivilegeMode.ROOT -> if (uiState.currentLang == "VI") "QUYỀN ROOT (SU): SẴN SÀNG" else "ROOT (SU): GRANTED"
+                                PrivilegeMode.SHIZUKU -> if (uiState.currentLang == "VI") "KẾT NỐI SHIZUKU: SẴN SÀNG" else "SHIZUKU: CONNECTED"
+                                PrivilegeMode.NONE -> if (uiState.currentLang == "VI") "CHƯA CẤP ROOT / SHIZUKU" else "ROOT / SHIZUKU: OFFLINE"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (uiState.isShizukuReady) TechEmerald else TechAmber,
@@ -283,13 +284,18 @@ private fun HeroStatusCard(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(TechEmerald.copy(alpha = 0.15f))
+                            .background((if (uiState.isShizukuReady) TechEmerald else TechAmber).copy(alpha = 0.15f))
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "ADB Daemon",
+                            text = when (uiState.privilegeMode) {
+                                PrivilegeMode.ROOT -> "ROOT UID 0"
+                                PrivilegeMode.SHIZUKU -> "SHIZUKU"
+                                PrivilegeMode.NONE -> "OFFLINE"
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = if (uiState.isShizukuReady) MaterialTheme.colorScheme.tertiary else TechAmber,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -300,7 +306,7 @@ private fun HeroStatusCard(
                         text = if (uiState.isShizukuReady) {
                             if (uiState.currentLang == "VI") "SSAA Engine đang sẵn sàng" else "SSAA Engine is Ready"
                         } else {
-                            if (uiState.currentLang == "VI") "Cần cấp quyền Shizuku" else "Shizuku Permission Required"
+                            if (uiState.currentLang == "VI") "Cần cấp quyền Root hoặc Shizuku" else "Root or Shizuku Required"
                         },
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -461,7 +467,7 @@ private fun RamStorageCard(uiState: HomeUiState) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = String.format(Locale.US, "RAM: %.1f GB / %.0f GB", uiState.ramUsedGb, uiState.ramTotalGb),
+                    text = String.format(Locale.US, "RAM: %.1f / %.1f GB", uiState.ramUsedGb, uiState.ramTotalGb),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -520,7 +526,7 @@ private fun BatteryTempCard(uiState: HomeUiState) {
                         text = if (uiState.currentLang == "VI") "Cảm biến nhiệt độ pin thực tế" else "Real-time battery sensor",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
@@ -590,35 +596,81 @@ private fun DisplaySocCard(uiState: HomeUiState) {
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    Column {
-                        Text(
-                            text = if (uiState.currentLang == "VI") "Màn hình & SoC" else "Display & SoC",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "${uiState.socName} • ${uiState.refreshRate}Hz",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                    Text(
+                        text = if (uiState.currentLang == "VI") "Màn hình & SoC" else "Display & SoC",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (uiState.refreshRate > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "${uiState.refreshRate}Hz",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (uiState.graphicsApiLabel.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(TechEmerald.copy(alpha = 0.15f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = uiState.graphicsApiLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(TechEmerald.copy(alpha = 0.15f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+            }
+
+            // Full-width SoC chip info row (never clipped)
+            if (uiState.socName.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = uiState.graphicsApiLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "SoC",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uiState.socName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
                 }
             }
 
@@ -643,13 +695,20 @@ private fun DisplaySocCard(uiState: HomeUiState) {
                             maxLines = 1
                         )
                         Text(
-                            text = "${uiState.nativeW}x${uiState.nativeH} (${uiState.nativeDen} DPI)",
+                            text = if (uiState.nativeW > 0) "${uiState.nativeW} × ${uiState.nativeH}" else "--",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            maxLines = 1
                         )
+                        if (uiState.nativeDen > 0) {
+                            Text(
+                                text = "${uiState.nativeDen} DPI",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     Icon(
@@ -671,13 +730,20 @@ private fun DisplaySocCard(uiState: HomeUiState) {
                             maxLines = 1
                         )
                         Text(
-                            text = "${uiState.targetW}x${uiState.targetH} (${uiState.targetDen} DPI)",
+                            text = if (uiState.targetW > 0) "${uiState.targetW} × ${uiState.targetH}" else "--",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            maxLines = 1
                         )
+                        if (uiState.targetDen > 0) {
+                            Text(
+                                text = "${uiState.targetDen} DPI",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -757,7 +823,7 @@ private fun HistoryLogsCard(
                         text = if (lang == "VI") "Xem biểu đồ FPS, dao động khung hình và nhiệt độ" else "Inspect FPS stability, power and thermal analytics",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
@@ -803,17 +869,20 @@ private fun SetupWorkflowCard(
             )
         }
 
-        // Step 1: Shizuku
+        // Step 1: Root / Shizuku
         SetupStepItem(
             icon = Icons.Default.Verified,
-            title = if (uiState.currentLang == "VI") "Bước 1: Cấp quyền Shizuku" else "Step 1: Shizuku Permission",
-            subtitle = if (uiState.isShizukuReady) {
-                if (uiState.currentLang == "VI") "Đã kết nối Shizuku Service thành công" else "Shizuku Service connected"
-            } else {
-                if (uiState.currentLang == "VI") "Chạm để cấp quyền Shizuku / ADB" else "Tap to grant Shizuku access"
+            title = if (uiState.currentLang == "VI") "Bước 1: Quyền Root / Shizuku" else "Step 1: Root / Shizuku Access",
+            subtitle = when (uiState.privilegeMode) {
+                PrivilegeMode.ROOT -> if (uiState.currentLang == "VI") "Đã kích hoạt Root (mở khóa đầy đủ GPU & cảm biến)" else "Root (SU) active (full GPU & sensor access)"
+                PrivilegeMode.SHIZUKU -> if (uiState.currentLang == "VI") "Đã kết nối Shizuku Service thành công" else "Shizuku Service connected"
+                PrivilegeMode.NONE -> if (uiState.currentLang == "VI") "Chạm để cấp quyền Root (Magisk/KSU) hoặc Shizuku" else "Tap to grant Root (Magisk/KSU) or Shizuku"
             },
             isDone = uiState.isShizukuReady,
-            doneText = if (uiState.currentLang == "VI") "Đã cấp" else "Granted",
+            doneText = when (uiState.privilegeMode) {
+                PrivilegeMode.ROOT -> "Root"
+                else -> if (uiState.currentLang == "VI") "Đã cấp" else "Granted"
+            },
             pendingText = if (uiState.currentLang == "VI") "Chưa cấp" else "Pending",
             onClick = onStep1
         )
@@ -895,20 +964,20 @@ private fun SetupStepItem(
                         modifier = Modifier.size(17.dp)
                     )
                 }
-                Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
