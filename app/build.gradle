@@ -3,16 +3,30 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def resolvedStoreFile = System.getenv("KEYSTORE_FILE") ?: keystoreProps.getProperty("storeFile")
+def resolvedStorePass = System.getenv("KEYSTORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+def resolvedKeyAlias = System.getenv("KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+def resolvedKeyPass = System.getenv("KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
+def hasReleaseKeystore = resolvedStoreFile && resolvedStorePass && resolvedKeyAlias && resolvedKeyPass && file(resolvedStoreFile).exists()
+
 android {
     namespace 'com.nho.upscaler'
     compileSdk 34
 
     signingConfigs {
-        fixedKey {
-            storeFile file("upscaler.jks")
-            storePassword "123456"
-            keyAlias "upscaler"
-            keyPassword "123456"
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(resolvedStoreFile)
+                storePassword resolvedStorePass
+                keyAlias resolvedKeyAlias
+                keyPassword resolvedKeyPass
+            }
         }
     }
 
@@ -31,10 +45,16 @@ android {
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.fixedKey
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
         }
         release {
-            signingConfig signingConfigs.fixedKey
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled false
             shrinkResources false
         }

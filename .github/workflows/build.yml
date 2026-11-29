@@ -41,15 +41,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Generate Persistent Signing Key (If not exists in repo)
+      - name: Decode Release Signing Keystore from Secrets
+        id: decode_keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f app/upscaler.jks ]; then
-            keytool -genkey -v -keystore app/upscaler.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upscaler -storepass 123456 -keypass 123456 -dname "CN=Nho, OU=Dev, O=Nho, L=HCM, S=HCM, C=VN"
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add app/upscaler.jks
-            git commit -m "Chore: Add persistent signing keystore for seamless APK updates"
-            git push
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "${RUNNER_TEMP}/release.jks"
+            echo "keystore_file=${RUNNER_TEMP}/release.jks" >> $GITHUB_OUTPUT
+          else
+            if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+              echo "::error::Missing KEYSTORE_BASE64 GitHub Secret for release tag build!"
+              exit 1
+            fi
+            echo "::warning::KEYSTORE_BASE64 secret not set; falling back to debug signing for non-release build."
+            echo "keystore_file=" >> $GITHUB_OUTPUT
           fi
 
       - name: Install Gradle 8.4
@@ -103,9 +109,18 @@ jobs:
           } >> $GITHUB_OUTPUT
 
       - name: Build Signed APK
+        env:
+          KEYSTORE_FILE: ${{ steps.decode_keystore.outputs.keystore_file }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle assembleRelease -PversionCode=${{ steps.check_release.outputs.version_code }} -PversionName=${{ steps.check_release.outputs.version_name }} --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/GameUpscaler-${{ steps.check_release.outputs.tag }}.apk"
+
+      - name: Wipe Temporary Keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.jks"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
