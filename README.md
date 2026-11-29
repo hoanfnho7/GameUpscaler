@@ -13,6 +13,9 @@
   <a href="https://github.com/hoanfnho7/GameUpscaler/releases/latest">
     <img src="https://img.shields.io/github/v/release/hoanfnho7/GameUpscaler?style=for-the-badge&color=00E676&label=Latest%20Release" alt="Latest Release" />
   </a>
+  <a href="https://github.com/hoanfnho7/GameUpscaler/actions/workflows/build.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/hoanfnho7/GameUpscaler/build.yml?branch=main&style=for-the-badge&label=CI%20Build%20%26%20Tests" alt="CI Build & Tests" />
+  </a>
   <img src="https://img.shields.io/badge/Android-8.0%20%E2%80%93%2016-blue.svg?style=for-the-badge" alt="Android" />
   <img src="https://img.shields.io/badge/Mode-Root%20%7C%20Shizuku-success.svg?style=for-the-badge" alt="Root or Shizuku" />
   <img src="https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge" alt="MIT License" />
@@ -114,7 +117,7 @@ Anyone can audit and build the APK directly from source:
 ```bash
 git clone https://github.com/hoanfnho7/GameUpscaler.git
 cd GameUpscaler
-./gradlew assembleRelease
+./gradlew testReleaseUnitTest assembleRelease
 ```
 
 *(Release builds without a local `keystore.properties` automatically fall back to Android's debug signing key for local verification.)*
