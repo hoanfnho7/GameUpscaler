@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GameUpscaler</string>
+    <string name="tile_label">HUD Đo FPS</string>
+
+    <string name="lang_badge_auto">🌐 Auto</string>
+    <string name="lang_badge_vi">🇻🇳 VI</string>
+    <string name="lang_badge_en">🇺🇸 EN</string>
+
+    <string name="theme_auto">🌓 Tự động</string>
+    <string name="theme_dark">🌙 Tối</string>
+    <string name="theme_light">☀️ Sáng</string>
+
+    <string name="status_shizuku_ok">SHIZUKU SẴN SÀNG</string>
+    <string name="status_shizuku_off">CHƯA BẬT SHIZUKU</string>
+
+    <!-- Bottom Navigation Bar -->
+    <string name="tab_home">Trang chủ</string>
+    <string name="tab_ssaa">Khử răng cưa</string>
+    <string name="tab_hud">Thanh đo</string>
+
+    <!-- Legacy compatibility -->
+    <string name="tab_system">📊 Hệ thống</string>
+    <string name="tab_resolution">⚡ Độ phân giải</string>
+    <string name="tab_dashboard">TỔNG QUAN</string>
+    <string name="tab_hud_cfg">CẤU HÌNH HUD</string>
+    <string name="tab_games">KHO GAME</string>
+
+    <!-- Screen 1: Trang chủ (Thông tin hệ thống & Trạng thái) -->
+    <string name="home_header_tag">THÔNG TIN HỆ THỐNG &amp; TRẠNG THÁI</string>
+    <string name="home_title">Trang chủ</string>
+    <string name="hero_status_ready_tag">TRẠNG THÁI DỊCH VỤ · SSAA ENGINE (SẴN SÀNG)</string>
+    <string name="hero_status_ready_title">Khử răng cưa đang sẵn sàng · Đã kết nối Shizuku</string>
+    <string name="hero_status_off_tag">TRẠNG THÁI DỊCH VỤ · CHƯA PHÁT HIỆN SHIZUKU</string>
+    <string name="hero_status_off_title">Cần kích hoạt Shizuku để tăng độ nét</string>
+    <string name="hero_status_ready_desc">Hệ thống đã nhận diện độ phân giải gốc %1$dx%2$d. Sẵn sàng ép xung độ phân giải khử răng cưa và kích hoạt thanh đo FPS.</string>
+    <string name="hero_status_off_desc">GameUpscaler cần quyền Shizuku để nâng độ phân giải đồ họa mà không cần Root máy. Chạm nút bên dưới để mở app Shizuku.</string>
+    <string name="hero_btn_optimize">Bật tối ưu SSAA ngay ➔</string>
+    <string name="hero_btn_launch_shizuku">Mở ứng dụng Shizuku ➔</string>
+    <string name="hero_metric_daily">Lượt tối ưu</string>
+    <string name="hero_metric_stability">Ổn định</string>
+    <string name="hero_metric_battery">Pin</string>
+
+    <!-- Hardware Telemetry Cards -->
+    <string name="sec_telemetry">THÔNG SỐ PHẦN CỨNG THỜI GIAN THỰC</string>
+    <string name="card_ram_title">RAM &amp; Bộ nhớ</string>
+    <string name="card_ram_sub">RAM &amp; Bộ nhớ trong</string>
+    <string name="ram_usage_fmt">RAM khả dụng: %1$s GB / %2$s GB (%3$s GB trống)</string>
+    <string name="storage_fmt">Bộ nhớ trong: Còn trống %1$s GB / %2$s GB</string>
+
+    <string name="card_temp_title">Nhiệt độ &amp; Nguồn pin</string>
+    <string name="card_temp_sub">Kiểm soát dòng tải</string>
+    <string name="temp_status_normal">BÌNH THƯỜNG</string>
+    <string name="temp_status_warm">ẤM MÁY</string>
+    <string name="temp_status_hot">NÓNG</string>
+
+    <string name="card_display_gpu_title">Màn hình &amp; GPU</string>
+    <string name="card_display_gpu_sub">%1$d × %2$d (%3$d DPI) • %4$dHz</string>
+
+    <!-- 3-Step Setup Stepper -->
+    <string name="sec_setup_steps">QUY TRÌNH THIẾT LẬP HỆ THỐNG (3 BƯỚC)</string>
+    <string name="step_1_title">Cấp quyền Shizuku / ADB</string>
+    <string name="step_1_desc">Đã kích hoạt daemon Shizuku không dây</string>
+    <string name="step_2_title">Quyền vẽ trên ứng dụng khác</string>
+    <string name="step_2_desc">Hiển thị HUD FPS và biểu đồ realtime</string>
+    <string name="step_3_title">Tắt tối ưu hóa pin</string>
+    <string name="step_3_desc">Không bị dừng tiến trình nền khi chơi game</string>
+    <string name="step_status_active">Đã kích hoạt</string>
+    <string name="step_status_granted">Đã cấp</string>
+    <string name="step_status_done">Hoàn tất</string>
+    <string name="step_status_pending">Chạm để cấp</string>
+
+    <string name="dash_insights">XEM ĐỒ THỊ</string>
+    <string name="dash_reset">RESET GỐC</string>
+    <string name="dash_my_games">GAME YÊU THÍCH</string>
+    <string name="dash_manage">Xem tất cả</string>
+    <string name="dash_add_game">Thêm</string>
+
+    <!-- Screen 2: Khử răng cưa (SSAA Resolution & Game Library) -->
+    <string name="ssaa_header_tag">ĐỘ PHÂN GIẢI &amp; ĐỒ HỌA GAME</string>
+    <string name="ssaa_title">Khử răng cưa</string>
+    <string name="ssaa_subtitle">Chọn tỷ lệ SSAA để tăng độ sắc nét, khử răng cưa các góc cạnh hình ảnh trong game.</string>
+    <string name="ssaa_global_title">Kích hoạt toàn cục</string>
+    <string name="ssaa_global_desc">Đang hoạt động trên GPU</string>
+    <string name="ssaa_global_hint">Tự động áp dụng khi khởi chạy các tựa game được kích hoạt bên dưới.</string>
+    <string name="ssaa_scale_group_title">TỶ LỆ TĂNG PHÂN GIẢI (SSAA RESOLUTION SCALE)</string>
+
+    <string name="ssaa_preset_115_title">1.15x</string>
+    <string name="ssaa_preset_115_tag">Mặc định</string>
+    <string name="ssaa_preset_115_desc">Khử răng cưa nhẹ, mượt mà, hao pin ít (+3%), nhiệt độ ổn định.</string>
+
+    <string name="ssaa_preset_125_title">1.25x</string>
+    <string name="ssaa_preset_125_tag">Khuyên dùng</string>
+    <string name="ssaa_preset_125_desc">Hình ảnh rõ nét, phù hợp game MOBA / Chiến thuật (+6% pin).</string>
+
+    <string name="ssaa_preset_150_title">1.50x</string>
+    <string name="ssaa_preset_150_tag">GPU Mạnh</string>
+    <string name="ssaa_preset_150_desc">Triệt tiêu hoàn toàn răng cưa, hình ảnh mịn màng, cần cấu hình cao (+12% pin).</string>
+
+    <string name="ssaa_preset_200_title">2.00x</string>
+    <string name="ssaa_preset_200_tag">Nhiệt độ cao</string>
+    <string name="ssaa_preset_200_desc">Chất lượng 4K Ultra, cực kỳ chi tiết, sinh nhiệt cao (+20% pin).</string>
+
+    <string name="btn_render_test">Thử nghiệm Render</string>
+    <string name="sec_game_list_tag">DANH SÁCH GAME ÁP DỤNG</string>
+    <string name="btn_change_scale">Đổi</string>
+
+    <!-- Screen 3: Thanh đo (HUD Overlay & Telemetry) -->
+    <string name="hud_header_tag">HUD OVERLAY &amp; HARDWARE TELEMETRY</string>
+    <string name="hud_title">Thanh đo</string>
+    <string name="hud_subtitle">Tùy biến hiển thị thông số hiệu năng phần cứng thời gian thực khi chiến game.</string>
+    <string name="hud_preview_title">Khung mô phỏng thời gian thực</string>
+    <string name="hud_preview_ratio">Tỷ lệ 20:9</string>
+    <string name="btn_test_hud_on">👁️ Bật thử HUD trên màn hình</string>
+    <string name="btn_test_hud_off">⏹️ Dừng thử nghiệm</string>
+    <string name="btn_reset_pos">Đặt lại vị trí</string>
+
+    <string name="sec_hud_metrics_tag">CÁC THÔNG SỐ HIỂN THỊ TRÊN THANH ĐO</string>
+    <string name="metric_fps_title">Khung hình trên giây (FPS)</string>
+    <string name="metric_fps_desc">Real-time FPS, 0.1 decimal &amp; cảnh báo sụt khung</string>
+    <string name="metric_temp_title">Nhiệt độ Pin &amp; CPU (°C)</string>
+    <string name="metric_temp_desc">Đổi màu cam/đỏ khi quá nhiệt chạm ngưỡng &gt;45°C</string>
+    <string name="metric_battery_title">Lượng pin &amp; Nguồn điện (Watt / %)</string>
+    <string name="metric_battery_desc">Dòng xả mA, công suất W và dòng sạc</string>
+    <string name="metric_gpu_title">Xung nhịp &amp; Tải CPU / GPU (%)</string>
+    <string name="metric_gpu_desc">Phần trăm điều tiết GPU Adreno &amp; cụm nhân Cortex</string>
+    <string name="metric_ram_title">Mức tiêu thụ RAM (GB / %)</string>
+    <string name="metric_ram_desc">Bộ nhớ LPDDR5X khả dụng &amp; zRAM swap</string>
+    <string name="metric_skin_title">Nhiệt độ SoC &amp; Vỏ máy (°C)</string>
+    <string name="metric_skin_desc">Nhiệt độ bề mặt khung máy và bo mạch chính</string>
+    <string name="metric_vram_title">Bộ nhớ đồ họa (VRAM)</string>
+    <string name="metric_vram_desc">Dung lượng VRAM tiến trình game đang chiếm</string>
+    <string name="metric_cam_title">Nhiệt độ cụm Camera (°C)</string>
+    <string name="metric_cam_desc">Cảm biến nhiệt cụm camera và chống rung OIS</string>
+
+    <string name="sec_hud_styling_tag">ĐIỀU CHỈNH KÍCH THƯỚC &amp; GIAO DIỆN THANH ĐO</string>
+    <string name="lbl_scale">Kích thước thanh đo (Scale)</string>
+    <string name="lbl_opacity">Độ trong suốt nền (Opacity)</string>
+    <string name="lbl_layout_style">Kiểu bố cục hiển thị</string>
+    <string name="sec_hud_poll">Nhịp cập nhật cảm biến</string>
+    <string name="layout_horizontal">Thanh ngang</string>
+    <string name="layout_vertical">Cột dọc</string>
+    <string name="layout_compact">Khối gọn</string>
+
+    <string name="size_tiny">70% (Nhỏ)</string>
+    <string name="size_small">85%</string>
+    <string name="size_medium">100% (Chuẩn)</string>
+    <string name="size_large">125% (Rộng)</string>
+
+    <string name="bg_solid">100% (Đậm)</string>
+    <string name="bg_glass">85% (Kính mờ)</string>
+    <string name="bg_sheer">40% (Siêu trong)</string>
+    <string name="bg_clear">Chỉ chữ</string>
+
+    <string name="poll_auto">Tự động</string>
+    <string name="poll_300ms">150ms</string>
+    <string name="poll_1s">300ms</string>
+    <string name="poll_2s">1 giây</string>
+
+    <string name="hud_guide_tips">💡 Mẹo: Chạm vào thanh đo khi chơi game để Bắt đầu/Dừng ghi log FPS • Kéo thả tự do vị trí bất kỳ • Kéo xuống góc dưới để đóng nhanh.</string>
+    <string name="subtitle_hint">Chạm game để chơi • Nhấn giữ tạo Shortcut • Chạm Đổi để chỉnh mức nét riêng</string>
+    <string name="reading_display">Đang đọc độ phân giải...</string>
+    <string name="preview_display_fmt">%1$dx%2$d ➔ %4$dx%5$d (%6$d DPI)</string>
+    <string name="btn_reset_display">RESET GỐC</string>
+
+    <string name="chk_pinned_only">Yêu thích</string>
+    <string name="hint_search">Tìm tên game hoặc ứng dụng...</string>
+    <string name="toast_scanning_sensors">Đang quét các cảm biến nhiệt trên máy...</string>
+    <string name="no_sensors_found">Không đọc được cảm biến nhiệt nào.</string>
+    <string name="dlg_sensors_title">Cảm biến nhiệt thiết bị (%1$d zone)</string>
+    <string name="btn_close">Đóng</string>
+
+    <string name="toast_display_reset">Đã khôi phục màn hình về gốc thành công!</string>
+    <string name="toast_display_reset_short">✅ Đã khôi phục màn hình gốc!</string>
+    <string name="toast_grant_overlay_long">Hãy cấp quyền \'Hiển thị trên ứng dụng khác\' cho app!</string>
+    <string name="toast_grant_overlay_short">Hãy cấp quyền Hiển thị trên ứng dụng khác trước!</string>
+    <string name="toast_missing_overlay">⚠️ Thiếu quyền Hiển thị trên ứng dụng khác!</string>
+    <string name="toast_scale_global">Đã đặt %1$s theo mức chung (%2$d%%)</string>
+    <string name="toast_scale_custom">🎯 Đã khóa riêng mức %1$s cho %2$s</string>
+    <string name="toast_shortcut_req">📌 Đã yêu cầu tạo lối tắt ngoài màn hình chính!</string>
+    <string name="toast_start_shizuku">⚠️ Vui lòng mở và kích hoạt Shizuku trước!</string>
+    <string name="toast_shizuku_error">⚠️ Không thể kết nối với Shizuku!</string>
+    <string name="toast_boosting">🚀 Đang khởi chạy %1$s với SSAA %2$s...</string>
+    <string name="toast_hud_closed">Đã ẩn thanh đo thông số</string>
+    <string name="toast_overlay_error">Lỗi cửa sổ nổi: %1$s</string>
+
+    <string name="notif_channel_upscale">Trạng thái Upscale</string>
+    <string name="notif_channel_hud">Dịch vụ HUD &amp; Upscale</string>
+    <string name="notif_upscale_title">⚡ Đang kích SSAA %1$s cho %2$s</string>
+    <string name="notif_upscale_desc">Chạm vào đây để khôi phục màn hình gốc ngay lập tức</string>
+    <string name="notif_upscale_hud_desc">Chạm để khôi phục màn hình gốc &amp; đóng HUD</string>
+    <string name="notif_hud_title">📊 Thanh đo phần cứng đang chạy</string>
+    <string name="notif_hud_desc">Chạm để tắt nhanh thanh đo (không đổi màn hình)</string>
+
+    <string name="hud_vert_power">🔌 Điện: %1$s</string>
+    <string name="hud_vert_bat">🔋 Pin: %1$sC</string>
+    <string name="hud_vert_skin">📱 Vỏ: %1$sC</string>
+    <string name="hud_no_metrics">⚡ Chưa chọn thông số</string>
+
+    <string name="toast_rec_start">🔴 Đang ghi log: %1$s (%2$s)...</string>
+    <string name="toast_rec_saved">💾 Đã lưu log %1$s: %2$.1f FPS | %3$.1fW</string>
+    <string name="toast_rec_short">⚠️ Phiên đo quá ngắn (dưới 3s), đã hủy</string>
+
+    <string name="chart_title">Phân tích hiệu năng</string>
+    <string name="chart_all_games">Tất cả (%1$d)</string>
+    <string name="chart_no_logs">Chưa có dữ liệu log nào.\nVào game và chạm 1 cái vào thanh HUD để bắt đầu ghi!</string>
+    <string name="chart_delete_btn">Xóa log</string>
+    <string name="chart_deleted_toast">Đã xóa log phiên chơi</string>
+    <string name="chart_fps_title">Tốc độ khung hình (FPS)</string>
+    <string name="chart_power_title">Công suất tiêu thụ điện (Watt)</string>
+    <string name="chart_temp_title">Biến thiên nhiệt độ (SoC &amp; Pin °C)</string>
+    <string name="chart_scrub_hint">Chạm và kéo ngang trên biểu đồ để soi thông số từng giây</string>
+    <string name="btn_quick_tile">Control Center</string>
+    <string name="hint_quick_tile">Vuốt Control Center xuống -&gt; Bấm Sửa (✏️) -&gt; Kéo nút \'HUD Đo FPS\' lên!</string>
+    <string name="toast_quick_tile_added">✅ Đã thêm nút HUD lên Control Center!</string>
+    <string name="toast_pos_reset">✅ Đã đặt lại tọa độ HUD về mặc định!</string>
+    <string name="btn_sensors">Cảm biến</string>
+    <string name="btn_perf_logs">Lịch sử Log</string>
+</resources>
